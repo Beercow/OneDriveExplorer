@@ -81,6 +81,19 @@ FAILURE_STATUSES = frozenset({
 })
 
 MANIFEST_BASENAME = "OneDriveExplorer_evidence_manifest"
+RECOVERED_BASENAME = "OneDriveExplorer_wal_recovered.csv"
+
+
+@dataclass
+class WalRecoveryResult:
+    """Rows recovered from one WAL file, with where they came from."""
+
+    database_path: str
+    database_sha256: str | None
+    wal_path: str
+    wal_sha256: str | None
+    rows: list
+    summary: object
 
 
 class EvidenceError(Exception):
@@ -180,6 +193,7 @@ class EvidenceLedger:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._records: list[EvidenceRecord] = []
+        self._recoveries: list[WalRecoveryResult] = []
 
     def add(self, record: EvidenceRecord) -> EvidenceRecord:
         with self._lock:
@@ -205,6 +219,49 @@ class EvidenceLedger:
     def reset(self) -> None:
         with self._lock:
             self._records.clear()
+            self._recoveries.clear()
+
+    def add_recovery(self, result: "WalRecoveryResult") -> None:
+        with self._lock:
+            self._recoveries.append(result)
+
+    def recoveries(self) -> list["WalRecoveryResult"]:
+        with self._lock:
+            return list(self._recoveries)
+
+    def write_recovered_rows(self, output_dir: os.PathLike | str) -> Path:
+        """Write rows recovered from superseded WAL frames as CSV.
+
+        Written whenever recovery was enabled, even with no rows, so an empty
+        result is visible rather than a missing file.
+        """
+        output = Path(output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        path = output / RECOVERED_BASENAME
+        names = ["database_path", "database_sha256", "wal_path", "wal_sha256", "table",
+                 "table_match", "rowid", "row_state", "frame_states", "frames", "pages",
+                 "truncated", "values_json"]
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=names)
+            writer.writeheader()
+            for result in self.recoveries():
+                for row in result.rows:
+                    writer.writerow({
+                        "database_path": result.database_path,
+                        "database_sha256": result.database_sha256,
+                        "wal_path": result.wal_path,
+                        "wal_sha256": result.wal_sha256,
+                        "table": row.table,
+                        "table_match": row.table_match,
+                        "rowid": row.rowid,
+                        "row_state": row.row_state,
+                        "frame_states": row.frame_states,
+                        "frames": row.frames,
+                        "pages": row.pages,
+                        "truncated": row.truncated,
+                        "values_json": row.values_json(),
+                    })
+        return path
 
     def write_manifest(self, output_dir: os.PathLike | str, *,
                        tool_version: str = "") -> tuple[Path, Path]:
@@ -235,7 +292,18 @@ class EvidenceLedger:
             "hash_algorithm": "SHA-256",
             "failure_count": sum(1 for record in records if record.failed),
             "records": [asdict(record) for record in records],
+            "wal_recovery_enabled": wal_recovery_enabled(),
         }
+        if wal_recovery_enabled():
+            document["wal_recovery_note"] = (
+                "Rows in " + RECOVERED_BASENAME + " are rebuilt from older page versions "
+                "left in -wal files. They are leads to verify against the source, not the "
+                "database as SQLite presents it.")
+            document["wal_recovery"] = [
+                {"database_path": r.database_path, "wal_path": r.wal_path,
+                 "wal_sha256": r.wal_sha256, **asdict(r.summary)}
+                for r in self.recoveries()
+            ]
         with open(json_path, "w", encoding="utf-8") as handle:
             json.dump(document, handle, indent=2)
 
@@ -251,6 +319,17 @@ class EvidenceLedger:
 
 _default_ledger = EvidenceLedger()
 _work_root: Path | None = None
+_wal_recovery = False
+
+
+def set_wal_recovery(enabled: bool) -> None:
+    """Turn recovery of rows from superseded WAL frames on or off."""
+    global _wal_recovery
+    _wal_recovery = bool(enabled)
+
+
+def wal_recovery_enabled() -> bool:
+    return _wal_recovery
 
 
 def set_work_root(path: os.PathLike | str | None) -> None:
@@ -451,11 +530,35 @@ def open_sqlite_evidence(path: os.PathLike | str, *,
             ledger.record_failure(source, "open_error", str(exc))
             raise
 
+        if wal_recovery_enabled():
+            _recover_from_wal(ledger, source, workdir, connection, records)
+
         return SQLiteEvidence(source, workdir, connection, records)
 
     except BaseException:
         _remove_workdir(workdir)
         raise
+
+
+def _recover_from_wal(ledger: EvidenceLedger, source: Path, workdir: Path,
+                      connection: sqlite3.Connection, records: list[EvidenceRecord]) -> None:
+    """Recover rows from the working copy's WAL; record failures, never raise."""
+    from ode.wal_recovery import recover_wal_rows  # imported here to keep start-up light
+
+    wal = next((r for r in records if r.role == "wal"), None)
+    if wal is None or not wal.size:
+        return
+    database = next(r for r in records if r.role == "database")
+    try:
+        rows, summary = recover_wal_rows(workdir / source.name,
+                                         workdir / (source.name + "-wal"), connection)
+    except Exception as exc:  # recovery must not stop the normal parse
+        log.error("WAL recovery failed for %s: %s", wal.path, exc)
+        ledger.record_failure(wal.path, "parse_error", f"WAL recovery: {exc}", role="wal")
+        return
+    ledger.add_recovery(WalRecoveryResult(
+        database_path=database.path, database_sha256=database.sha256,
+        wal_path=wal.path, wal_sha256=wal.sha256, rows=rows, summary=summary))
 
 
 def summarise_failures(records: Iterable[EvidenceRecord]) -> list[str]:

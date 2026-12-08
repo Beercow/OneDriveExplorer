@@ -40,7 +40,7 @@ from ode.app_meta import AUTHOR, EMAIL, VERSION, install_investigate_level
 from ode.utils import update_from_repo
 from ode.services.cli import CLIParsingManager
 from ode.console import ConsoleProgressRenderer, QueueConsoleLogHandler
-from ode.evidence import get_ledger, set_work_root, summarise_failures
+from ode.evidence import get_ledger, set_wal_recovery, set_work_root, summarise_failures, wal_recovery_enabled
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.simplefilter(action='ignore', category=FutureWarning)
@@ -200,6 +200,10 @@ def report_evidence(output_dir):
     try:
         json_path, _csv_path = ledger.write_manifest(output_dir, tool_version=__version__)
         print(f"Evidence manifest saved to {json_path}")
+        if wal_recovery_enabled():
+            recovered_path = ledger.write_recovered_rows(output_dir)
+            count = sum(len(result.rows) for result in ledger.recoveries())
+            print(f"{count} row(s) recovered from superseded WAL frames saved to {recovered_path}")
     except OSError as exc:
         print(f"\033[1;31mError: could not write the evidence manifest: {exc}\033[1;0m")
         failed = True
@@ -269,6 +273,7 @@ def main():
             "Use off to force the single-process reference path."
         ),
     )
+    parser.add_argument("--recover-wal", action='store_true', help="Also recover older and deleted rows from superseded -wal frames of the SQLite databases. Results go to OneDriveExplorer_wal_recovered.csv; they are leads to verify, not the database as SQLite shows it.")
     parser.add_argument("--work-dir", help="Existing folder for temporary working copies of SQLite databases. Default: the system temp folder. Must be outside the evidence.")
     parser.add_argument("--output-dir", help="Directory to save results to. Be sure to include the full path in double quotes.", default=".")
     parser.add_argument("--csv", action='store_true', help="Save CSV formatted results.")
@@ -338,6 +343,8 @@ def main():
         if not os.path.isdir(args.work_dir):
             parser.error(f"--work-dir: folder not found: {args.work_dir}")
         set_work_root(args.work_dir)
+
+    set_wal_recovery(args.recover_wal)
 
     # Enforce dependency: --RECYCLE_BIN requires --REG_HIVE
     if args.RECYCLE_BIN and not args.REG_HIVE:

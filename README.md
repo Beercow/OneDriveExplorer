@@ -167,6 +167,7 @@ The default `auto` mode selects a worker strategy from the available CPU, memory
 
 ```text
 --output-dir <directory>
+--recover-wal            also recover older and deleted rows from -wal files
 --work-dir <directory>   existing folder for temporary database copies (default: system temp)
 --csv
 --html
@@ -293,6 +294,7 @@ The Messages dialog provides access to application messages and allows them to b
 
 - SQLite evidence databases are never opened in place. Opening a WAL-mode database directly, even read-only, can create or rewrite its `-shm` file and so change the evidence folder. Instead, each database and its `-wal`, `-shm` and `-journal` files are hashed (SHA-256), copied to a private working folder in the system temp directory, checked against the source hashes, and only the copy is opened read-only. The source files are hashed again after copying; if they changed (for example on a live system) the database is not parsed and the problem is reported. Working copies are deleted after parsing.
 - Data held only in the `-wal` file (recent changes not yet checkpointed into the main database) is included in the results.
+- With `--recover-wal`, older page versions still in each `-wal` file are also decoded, and rows that differ from the current database are written to `OneDriveExplorer_wal_recovered.csv`; see [Recovering rows from WAL files](#recovering-rows-from-wal-files).
 - If a database has a `-journal` file (a rollback journal left by an interrupted transaction), the working copy is opened writable so SQLite can roll the interrupted transaction back, and then made query-only. Only the copy is changed; the manifest notes that this was done.
 - Working copies go in the system temp folder, or in an existing folder given with `--work-dir`. A working folder inside the folder that holds the evidence is refused before anything is created, and reported.
 - Every export folder gets `OneDriveExplorer_evidence_manifest.json` and `.csv`, listing each SQLite input file with its path, size, SHA-256, modification time, verification status and, for `-wal` files, page size and frame count. The manifest covers the SQLite databases only; DAT settings, ODL logs, keystores, `NTUSER.DAT` and `$Recycle.Bin` inputs are not listed yet.
@@ -302,6 +304,26 @@ The Messages dialog provides access to application messages and allows them to b
 - ODL CStruct parsing is bounded to each record's parameter buffer so recovery/remainder handling cannot consume the next ODL record.
 - Registry and recycle-bin sources are used for correlation rather than modifying source data.
 - GUI background parsing and serialization are separated from Tk widget updates to keep long-running work responsive and thread-safe.
+
+### Recovering rows from WAL files
+
+A `-wal` file keeps every version of a page written since it was last reset, not only the newest. SQLite shows only the newest committed version; the older ones can hold rows that have since been changed or deleted. `--recover-wal` decodes those older versions from the verified working copy and compares each row with the current database:
+
+| `row_state` | Meaning |
+| --- | --- |
+| `older_version` | The row still exists, with different values now |
+| `not_in_current` | No row with that rowid exists now (deleted, or moved) |
+| `unmatched` | The row could not be tied to one table; values are listed as `col0`, `col1`, ... |
+
+Rows identical to the current database are counted in the manifest but not listed. Each recovered row records:
+
+- `frame_states`: `committed_superseded` (committed, later replaced), `uncommitted` (written by a transaction that never committed) or `outside_valid_chain` (left from an earlier WAL generation or after a checksum failure: the least certain);
+- `table_match`: `page_and_shape` (the page belongs to that table now and the record fits) or `shape_only` (only one table has that number of columns);
+- the frame and page numbers, the database and WAL paths with their SHA-256, and `truncated` when part of the row was on overflow pages that were not read (those values are empty).
+
+The schema table `sqlite_master` is included, so dropped tables and changed definitions can show up. Tables declared `WITHOUT ROWID` are not decoded. The manifest lists, for each WAL, how many frames were valid, superseded, decoded and reported.
+
+Recovered rows are rebuilt from page images. Treat them as leads to verify against the source, not as the database as SQLite presents it.
 
 ## Development and architecture
 
