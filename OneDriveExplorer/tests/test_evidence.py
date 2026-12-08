@@ -189,6 +189,19 @@ def test_wal_info_page_size_one_means_65536(tmp_path):
     assert wal_info(path)["wal_frames"] == 1
 
 
+def test_wal_info_empty_wal_is_not_invalid(tmp_path):
+    # A 0-byte WAL is what SQLite leaves after a checkpoint; it has no header.
+    path = tmp_path / "x.db-wal"
+    path.write_bytes(b"")
+    assert wal_info(path) == {"wal_header_valid": None, "wal_page_size": None, "wal_frames": 0}
+
+
+def test_wal_info_truncated_header_is_invalid(tmp_path):
+    path = tmp_path / "x.db-wal"
+    path.write_bytes(_wal_header(4096)[:10])
+    assert wal_info(path)["wal_header_valid"] is False
+
+
 def test_wal_info_rejects_bad_header(tmp_path):
     path = tmp_path / "x.db-wal"
     path.write_bytes(b"\xff" * 64)

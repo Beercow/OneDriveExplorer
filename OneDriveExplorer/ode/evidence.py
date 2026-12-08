@@ -124,8 +124,13 @@ def wal_info(path: os.PathLike | str) -> dict:
     every frame in the file, including frames from earlier transactions that
     SQLite no longer uses, so it is an upper bound on what the database view
     reflects, not the number of rows recovered.
+
+    An empty WAL file is normal (SQLite truncates the WAL after a checkpoint)
+    and has no header to check, so ``wal_header_valid`` is ``None`` for it.
     """
     size = os.path.getsize(path)
+    if size == 0:
+        return {"wal_header_valid": None, "wal_page_size": None, "wal_frames": 0}
     info = {"wal_header_valid": False, "wal_page_size": None, "wal_frames": 0}
     if size < WAL_HEADER_SIZE:
         return info
