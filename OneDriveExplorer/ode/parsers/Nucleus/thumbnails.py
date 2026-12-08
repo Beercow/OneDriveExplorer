@@ -110,7 +110,6 @@ class SQLiteTableExporter:
             self.conn = sqlite3.connect(f'file:/{self.db_path}/Microsoft.ListSync.Thumbnails.db?mode=ro', uri=True)
 
             self.df = pd.read_sql_query(query, self.conn)
-            self.df.to_csv('test.csv', index=False, encoding='utf-8')
 
         except sqlite3.OperationalError:
             self.log.info('Microsoft.ListSync.Thumbnails.db does not exist')

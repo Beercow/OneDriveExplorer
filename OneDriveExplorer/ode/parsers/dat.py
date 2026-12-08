@@ -144,7 +144,7 @@ class DATParser:
                 return self.find_parent(value, id_name_dict, parent_dict) + x
         return self.find_parent(value, id_name_dict, parent_dict) + "\\\\" + str(id_name_dict.get(value))
 
-    def parse_dat(self, usercid, account='Business', gui=False, pb=False, value_label=False):
+    def parse_dat(self, usercid, account='Business', gui=False, pb=False, value_label=False, progress_callback=None):
         usercid = (usercid).replace('/', '\\')
         self.account = usercid.split(os.sep)[-2]
         self.scope_header = False
@@ -159,6 +159,7 @@ class DATParser:
         try:
             with open(usercid, 'rb') as f:
                 total = f.seek(0, os.SEEK_END)
+                last_progress = -1
                 f.seek(0, 0)
                 header = self.datstruct.HEADER(f.read(536))
                 version = hex(header.Version)[2:]
@@ -487,11 +488,22 @@ class DATParser:
 
                     csvwriter.writerow(block._values.values())
 
-                    if count % 30 == 0:
-                        if gui:
-                            progress_gui(total, count, pb, value_label, status='Building folder list. Please wait....')
-                        else:
-                            progress(count, total, status='Building folder list. Please wait....')
+                    if total:
+                        current_progress = int(100.0 * count / float(total))
+                        if current_progress != last_progress:
+                            last_progress = current_progress
+                            status = 'Building folder list. Please wait....'
+                            if progress_callback is not None:
+                                progress_callback(total, count, status)
+                            elif gui and pb is not False and value_label is not False:
+                                progress_gui(total, count, pb, value_label, status=status)
+                            elif not gui:
+                                progress(count, total, status=status)
+
+                if progress_callback is not None and total:
+                    progress_callback(total, total, 'Building folder list. Please wait....')
+                elif gui and total and pb is not False and value_label is not False:
+                    progress_gui(total, total, pb, value_label, status='Building folder list. Please wait....')
 
         except Exception as e:
             log.error(f'Unable to parse {usercid}. {e}')

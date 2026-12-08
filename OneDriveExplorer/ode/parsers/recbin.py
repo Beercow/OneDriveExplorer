@@ -179,7 +179,7 @@ class DeleteProcessor:
                             }
                             yield input_data
 
-    def find_deleted(self, recbin, od_keys, localHashAlgorithm, rbin_df, gui=False, pb=False, value_label=False):
+    def find_deleted(self, recbin, od_keys, localHashAlgorithm, rbin_df, gui=False, pb=False, value_label=False, progress_callback=None):
         recbin = recbin.replace('/', '\\')
         log.info(f'Started parsing {recbin}')
 
@@ -198,7 +198,7 @@ class DeleteProcessor:
         total = len(file_info)
         count = 0
 
-        if gui:
+        if gui and progress_callback is None and pb is not False:
             pb['value'] = 0
 
         deleted_items = []
@@ -211,11 +211,14 @@ class DeleteProcessor:
             if match:
                 deleted_items.extend(match)
 
-            if gui:
-                progress_gui(total, count, pb, value_label, status='Adding deleted items. Please wait....')
-            else:
-                progress(count, total, status='Adding deleted items. Please wait....')
             count += 1
+            status = 'Adding deleted items. Please wait....'
+            if progress_callback is not None:
+                progress_callback(total, count, status)
+            elif gui and pb is not False and value_label is not False:
+                progress_gui(total, count, pb, value_label, status=status)
+            elif not gui:
+                progress(count, total, status=status)
 
         log.info(f'Parsing complete {recbin}')
         return deleted_items

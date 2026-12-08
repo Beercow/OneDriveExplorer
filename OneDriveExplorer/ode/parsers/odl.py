@@ -37,14 +37,18 @@ from cerberus import Validator
 import pandas as pd
 from ode.utils import progress_gui, progress, schema
 from dissect import cstruct
+from ode.pathutils import windows_name, windows_parent_name
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import unpad
 import logging
 import ctypes
 import concurrent.futures
-import queue
-import threading
-import itertools
+from ode.odl_concurrency import choose_odl_concurrency
+from ode.parsers.odl_recovery import recover_structure_prefix
+import multiprocessing
+import uuid
+from contextlib import contextmanager
+from functools import lru_cache
 
 kernel32 = ctypes.windll.kernel32
 kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), 7)
@@ -54,6 +58,12 @@ log = logging.getLogger(__name__)
 printable_chars_for_re = string.printable.replace('\\', '\\\\').replace('[', '\\[').replace(']', '\\]')
 ascii_chars_re = re.compile(f'[{printable_chars_for_re}]' + '{4,}')
 cparser = ''
+# Optional lookup of event identifiers to already-registered CStruct names.
+# Entries are keyed by (provider_guid, event_id); collisions remain unresolved.
+event_schema_index = {}
+_loaded_cstruct_dir = None
+_loaded_cstruct_df = None
+_worker_cstruct_definitions = ()
 
 # UnObfuscation code
 dkey_list = {}
@@ -114,18 +124,18 @@ typedef struct _Data_block_V3{
 typedef struct _Data_v2{
     uint32    code_file_name_len;
     char      code_file_name[code_file_name_len];
-    uint32    flags;
+    uint32    source_code_line_number;
     uint32    code_function_name_len;
     char      code_function_name[code_function_name_len];
 } Data_v2;
 
 typedef struct _Data_v3{
     uint128    guid;
-    uint32     unk1;
+    uint32     event_ID;
     uint32     unk2;
     uint32     code_file_name_len;
     char       code_file_name[code_file_name_len];
-    uint32     flags;
+    uint32     source_code_line_number;
     uint32     code_function_name_len;
     char       code_function_name[code_function_name_len];
 } Data_v3;
@@ -133,21 +143,42 @@ typedef struct _Data_v3{
 '''
 
 
-def load_cparser(cstructs_dir=False, clist=False):
-    global cparser
+def load_cparser(cstructs_dir=False, clist=False, force=False):
+    global cparser, event_schema_index, _loaded_cstruct_dir
+    global _loaded_cstruct_df, _worker_cstruct_definitions
+
+    if not cstructs_dir:
+        cstructs_dir = f'{os.getcwd()}\\cstructs'
+    resolved_dir = os.path.abspath(cstructs_dir)
+
+    # The GUI/CLI load the ODL CStruct set during application startup.  Reuse
+    # that in-process parser state rather than reparsing YAML when another
+    # service asks for the same directory later.  ``force`` is reserved for
+    # the post-sync reload path where the files may have changed on disk.
+    if (
+        not clist
+        and not force
+        and _loaded_cstruct_dir == resolved_dir
+        and _loaded_cstruct_df is not None
+        and hasattr(cparser, 'Odl_header')
+    ):
+        log.debug("Reusing already-loaded ODL cstructs from %s", resolved_dir)
+        return _loaded_cstruct_df
+
+    event_schema_index = {}
+    _resolve_structure.cache_clear()
     cparser = cstruct.cstruct()
     cparser.load(headers)
     yaml = YAML()
     v = Validator()
 
-    if not cstructs_dir:
-        cstructs_dir = f'{os.getcwd()}\\cstructs'
-
     if not clist:
+        _loaded_cstruct_dir = resolved_dir
         log.info(f"Loading ODL cstructs from {cstructs_dir}")
 
     li = []
     id = []
+    worker_definitions = []
 
     try:
         for file in os.listdir(cstructs_dir):
@@ -171,9 +202,16 @@ def load_cparser(cstructs_dir=False, clist=False):
                             id.append(data['Id'])
 
                         for x in data['Functions']:
-                            for flag in x['Flags']:
-                                name = f"{data['Code_File'].lower().split('.')[0]}_{flag}_{x['Function'].split('::')[-1].replace('~', '_').replace(' ()', '_').lower()}"
-                                cparser.load(x['Structure'] % (name, x['Description'], name))
+                            if x.get('Event_ID') is not None:
+                                name = f"{data['Code_File'].lower().split('.')[0]}_{x['Event_ID']}_{x['Function'].split('::')[-1].replace('~', '_').replace(' ()', '_').lower()}"
+                                definition = x['Structure'] % (name, x['Description'], name)
+                                cparser.load(definition)
+                                # Keep the exact successfully-loaded definition.
+                                # Windows process-pool workers cannot share the
+                                # live ``cparser`` object, but they can rebuild
+                                # it from this already-validated in-memory
+                                # snapshot without reopening/parsing YAML files.
+                                worker_definitions.append(definition)
 
                         df = pd.json_normalize(data)
 
@@ -192,7 +230,12 @@ def load_cparser(cstructs_dir=False, clist=False):
             df = pd.concat(li, ignore_index=True, axis=0)
         except Exception:
             df = pd.DataFrame()
-        log.info("Loading ODL cstructs complete.")
+        _loaded_cstruct_df = df
+        _worker_cstruct_definitions = tuple(worker_definitions)
+        log.info(
+            "Loading ODL cstructs complete. Cached %d compiled definitions for worker reuse.",
+            len(_worker_cstruct_definitions),
+        )
         return df
 
 
@@ -235,6 +278,7 @@ def guess_encoding(obfuscation_map_path):
     return encoding
 
 
+@lru_cache(maxsize=32768)
 def decrypt(cipher_text):
     '''cipher_text is expected to be base64 encoded'''
     global dkey_list
@@ -295,6 +339,7 @@ def read_keystore(keystore_path):
             log.info(f"Recovered Unobfuscation key from {f.name}, key:{dkey}, version:{version}, utf_type:{utf_type}")
             if not any(base64.b64decode(dkey) in values for values in dkey_list.values()):
                 dkey_list.setdefault(os.path.basename(f.name).split('.')[0], []).append(base64.b64decode(dkey))
+                decrypt.cache_clear()
             if version != 1:
                 log.warning(f'WARNING: Key version {version} is unsupported. This may not work. Contact the author if you see this to add support for this version.')
         except ValueError as ex:
@@ -328,48 +373,35 @@ def read_obfuscation_map(obfuscation_map_path, map):
     return map
 
 
-def tokenized_replace(string, map):
-    output = ''
-    tokens = ':\\.@%#&*|{}!?<>;:~()//"\''
-    parts = []  # [ ('word', 1), (':', 0), ..] word=1, token=0
-    last_word = ''
-    last_token = ''
-    for i, char in enumerate(string):
-        if char in tokens:
-            if last_word:
-                parts.append((last_word, 1))
-                last_word = ''
-            if last_token:
-                last_token += char
-            else:
-                last_token = char
-        else:
-            if last_token:
-                parts.append((last_token, 0))
-                last_token = ''
-            if last_word:
-                last_word += char
-            else:
-                last_word = char
-    if last_token:
-        parts.append((last_token, 0))
-    if last_word:
-        parts.append((last_word, 1))
+# Preserve the original delimiter set and token boundaries.
+_TOKEN_DELIMITERS = frozenset(':\\.@%#&*|{}!?<>;:~()//"\'')
 
-    # now join all parts replacing the words
-    for part in parts:
-        if part[1] == 0:  # token
-            output += part[0]
-        else:  # word
-            word = part[0]
-            decrypted_word = decrypt(word)
-            if decrypted_word:
-                output += decrypted_word
-            elif word in map:
-                output += map[word]
+
+def tokenized_replace(string, map):
+    parts = []
+    start = 0
+    in_token = None
+    for index, char in enumerate(string):
+        is_token = char in _TOKEN_DELIMITERS
+        if in_token is None:
+            in_token = is_token
+        elif is_token != in_token:
+            part = string[start:index]
+            if in_token:
+                parts.append(part)
             else:
-                output += word
-    return output
+                decrypted = decrypt(part)
+                parts.append(decrypted or map.get(part, part))
+            start = index
+            in_token = is_token
+    if start < len(string):
+        part = string[start:]
+        if in_token:
+            parts.append(part)
+        else:
+            decrypted = decrypt(part)
+            parts.append(decrypted or map.get(part, part))
+    return ''.join(parts)
 
 
 def extract_strings(data, map):
@@ -389,35 +421,26 @@ def extract_strings(data, map):
 
 
 def extract_context_data(data):
-    hex_str = data.hex()
-    index = 0
-    extracted_text = ''
-
-    length_hex = hex_str[2:6]
-    length_hex = length_hex[2:4] + length_hex[0:2]
-    length = int(length_hex, 16)
-    index += 6
-
-    extracted_text += f"{bytes.fromhex(hex_str[index:index + length * 2]).decode('utf-8', errors='ignore')}"
-    index += length * 2
-
-    while index < len(hex_str):
-        segment_length_hex = hex_str[index:index + 2]
-        segment_length = int(segment_length_hex, 16)
-        index += 4
-
-        text_segment = bytes.fromhex(hex_str[index:index + segment_length * 2]).decode('utf-8', errors='ignore')
-        extracted_text += f' {text_segment}'
-        index += segment_length * 2
-
-    return extracted_text
+    # Same field offsets as the previous hex-string implementation.
+    if len(data) < 3:
+        return ''
+    length = int.from_bytes(data[1:3], 'little')
+    index = 3
+    segments = [data[index:index + length].decode('utf-8', errors='ignore')]
+    index += length
+    while index < len(data):
+        segment_length = data[index]
+        index += 2
+        segments.append(data[index:index + segment_length].decode('utf-8', errors='ignore'))
+        index += segment_length
+    return ' '.join(segments)
 
 
-def unobfucate_strings(data, map):
+def _unobfuscate_items(items, map):
     params = []
     exclude = ['_len', 'unk']
 
-    for key, value in data._values.items():
+    for key, value in items:
         if any(x in key for x in exclude):
             continue
         if isinstance(value, bytes):
@@ -428,11 +451,139 @@ def unobfucate_strings(data, map):
     return params
 
 
+def unobfucate_strings(data, map):
+    return _unobfuscate_items(data._values.items(), map)
+
+
+def unobfucate_partial_strings(values, map):
+    return _unobfuscate_items(values.items(), map)
+
+
+def _normalize_param_items(value):
+    if value is None or value == '':
+        return []
+    if isinstance(value, list):
+        return [str(item) for item in value if item not in (None, '')]
+    return [str(value)]
+
+
+def format_partial_raw_remainder(raw_bytes):
+    if not raw_bytes:
+        return ''
+    return f'RAW_REMAINDER_HEX[{len(raw_bytes)}]={raw_bytes.hex(" ")}'
+
+
+@lru_cache(maxsize=8192)
+def _resolve_structure(name):
+    if not name:
+        return None, ''
+    return getattr(cparser, name, None), cparser.consts.get(f'{name}_des', '')
+
+
+
+
+_RAW_REMAINDER_PREFIX = "RAW_REMAINDER_HEX["
+
+
+def _format_raw_remainder_hex(data, width=16):
+    """Return a 16-byte-wide offset/hex/ASCII dump for raw remainder bytes."""
+    if not data:
+        return ""
+
+    header = (
+        "Offset(h)  "
+        + " ".join(f"{index:02X}" for index in range(width))
+        + "  Decoded text"
+    )
+    rows = [header]
+    hex_width = (width * 3) - 1
+
+    for offset in range(0, len(data), width):
+        chunk = data[offset:offset + width]
+        hex_text = " ".join(f"{byte:02X}" for byte in chunk).ljust(hex_width)
+        decoded = "".join(
+            chr(byte) if 0x20 <= byte <= 0x7E else "."
+            for byte in chunk
+        )
+        rows.append(f"{offset:08X}   {hex_text}  {decoded}")
+
+    return "\n".join(rows)
+
+
+def _raw_remainder_parameter_bytes(value):
+    """Decode an existing RAW_REMAINDER_HEX[n]=... pseudo-parameter."""
+    if value is None:
+        return None
+
+    text = str(value).strip()
+    if not text.startswith(_RAW_REMAINDER_PREFIX):
+        return None
+
+    split_at = text.find("]=")
+    if split_at < 0:
+        return None
+
+    payload = text[split_at + 2:].strip()
+    try:
+        return bytes.fromhex(payload) if payload else b""
+    except ValueError:
+        return None
+
+
+def _move_raw_remainder_to_column(odl, params):
+    """Remove RAW_REMAINDER_HEX pseudo-params and populate the dump column."""
+    raw_bytes = None
+
+    # Param1..Param19 contain exact values, so inspect them first.
+    for index in range(1, 20):
+        name = f"Param{index}"
+        candidate = _raw_remainder_parameter_bytes(odl.get(name))
+        if candidate is not None:
+            raw_bytes = candidate
+            odl[name] = ""
+
+    # Remove any raw-remainder item from a list form of Params.
+    if isinstance(params, list):
+        kept = []
+        for value in params:
+            candidate = _raw_remainder_parameter_bytes(value)
+            if candidate is not None:
+                raw_bytes = candidate
+            else:
+                kept.append(value)
+        params = kept
+
+    # Current EOF/successful-tail paths append RAW_REMAINDER_HEX at the end of
+    # joined Params. Strip that suffix from the human-readable parameter text.
+    elif params:
+        text = str(params)
+        marker_index = text.find(_RAW_REMAINDER_PREFIX)
+        if marker_index >= 0:
+            raw_text = text[marker_index:].strip()
+            next_marker = raw_text.find(", " + _RAW_REMAINDER_PREFIX, 1)
+            candidate_text = raw_text[:next_marker] if next_marker >= 0 else raw_text
+            candidate = _raw_remainder_parameter_bytes(candidate_text)
+            if candidate is not None:
+                raw_bytes = candidate
+                params = text[:marker_index].rstrip(" ,")
+
+    if raw_bytes is not None:
+        odl['RAW_REMAINDER_HEX'] = _format_raw_remainder_hex(raw_bytes)
+
+    return params
+
+def _parse_structure_with_trailing(structure, raw_params):
+    """Parse a bounded ODL parameter payload and return unconsumed bytes."""
+    stream = io.BytesIO(raw_params)
+    parsed = structure(stream)
+    consumed = max(0, min(stream.tell(), len(raw_params)))
+    return parsed, raw_params[consumed:]
+
 def process_odl(filename, map):
     global key_type
     odl_rows = []
-    basename = os.path.basename(filename)
-    profile = os.path.dirname(filename).split('\\')[-1]
+    basename = windows_name(filename)
+    profile = windows_parent_name(filename)
 
     try:
         f = open(filename, 'rb')
@@ -496,7 +647,11 @@ def process_odl(filename, map):
                 'One_Drive_Version': header_con.one_drive_version.decode('utf8').split('\x00', 1)[0],
                 'OS_Version': header_con.windows_version.decode('utf8').split('\x00', 1)[0],
                 'Code_File': '',
-                'Flags': '',
+                'source_code_line_number': '',
+                'Event_ID': None,
+                'Provider_GUID': '',
+                'Schema_Match': '',
+                'RAW_REMAINDER_HEX': '',
                 'Function': '',
                 'Context_Data': '',
                 'Description': '',
@@ -513,7 +668,13 @@ def process_odl(filename, map):
                 'Param10': '',
                 'Param11': '',
                 'Param12': '',
-                'Param13': ''
+                'Param13': '',
+                'Param14': '',
+                'Param15': '',
+                'Param16': '',
+                'Param17': '',
+                'Param18': '',
+                'Param19': ''
             }
 
             try:
@@ -551,42 +712,142 @@ def process_odl(filename, map):
                 log.warning(f'Unable to parse {basename} completely. {type(e).__name__}')
                 return pd.DataFrame.from_records(odl_rows)
 
-            if params_len:
-                c_string = f"{data.code_file_name.decode('utf8', 'ignore').lower().split('.')[0]}_{data.flags}_{data.code_function_name.decode('utf8', 'ignore').split('::')[-1].replace('~', '_').replace(' ()', '_').lower()}"
+            # In Data_v3 the 16-byte GUID precedes two uint32 values.
+            # The first uint32 is treated as a candidate event ID based on
+            # earlier record correlation; validate against raw sample logs.
+            event_id = None
+            provider_guid = None
+            if header.odl_version == 3 and data_block.context_data_len == 0:
+                event_id = f"{data.event_ID:#010x}"
                 try:
-                    structure = getattr(cparser, c_string)
+                    provider_guid = str(uuid.UUID(bytes_le=int(data.guid).to_bytes(16, 'little')))
+                except (ValueError, OverflowError, TypeError):
+                    log.debug('Unable to decode event GUID in %s record %s', basename, i)
+            odl['Event_ID'] = event_id
+            odl['Provider_GUID'] = provider_guid or ''
+
+            if params_len:
+                c_string = ""
+                if event_id:
+                    c_string = f"{data.code_file_name.decode('utf8', 'ignore').lower().split('.')[0]}_{data.event_ID}_{data.code_function_name.decode('utf8', 'ignore').split('::')[-1].replace('~', '_').replace(' ()', '_').lower()}"
+                try:
+                    structure, schema_description = _resolve_structure(c_string)
+                    if structure is None:
+                        raise AttributeError(c_string)
+                    description = schema_description
                     try:
-                        params = structure(f.read(params_len))
+                        raw_params = f.read(params_len)
+                        params, trailing = _parse_structure_with_trailing(
+                            structure, raw_params
+                        )
                         if len(params) == 0:
-                            f.seek(- params_len, 1)
-                            params = extract_strings(f.read(params_len).decode('utf8', 'ignore'), map)
+                            params = extract_strings(raw_params.decode('utf8', 'ignore'), map)
                         else:
                             params = unobfucate_strings(params, map)
-                            try:
-                                odl['Param1'] = params[0]
-                                odl['Param2'] = params[1]
-                                odl['Param3'] = params[2]
-                                odl['Param4'] = params[3]
-                                odl['Param5'] = params[4]
-                                odl['Param6'] = params[5]
-                                odl['Param7'] = params[6]
-                                odl['Param8'] = params[7]
-                                odl['Param9'] = params[8]
-                                odl['Param10'] = params[9]
-                                odl['Param11'] = params[10]
-                                odl['Param12'] = params[11]
-                                odl['Param13'] = params[12]
-                            except Exception:
-                                pass
+                            for param_index, param_value in enumerate(params[:19], 1):
+                                odl[f'Param{param_index}'] = param_value
 
                             params = ', '.join(params)
 
-                        description = ''.join([v for (k, v) in cparser.consts.items() if k == f"{c_string}_des"])
+                        # Successful CStruct trailing bytes.
+                        if trailing:
+                            raw_remainder = (
+                                f"RAW_REMAINDER_HEX[{len(trailing)}]="
+                                f"{trailing.hex(' ')}"
+                            )
+                            if isinstance(params, list):
+                                params.append(raw_remainder)
+                                params = ', '.join(str(value) for value in params)
+                            elif params:
+                                params = f"{params}, {raw_remainder}"
+                            else:
+                                params = raw_remainder
+                        
+                            for raw_param_index in range(1, 20):
+                                raw_param_name = f'Param{raw_param_index}'
+                                if not odl.get(raw_param_name):
+                                    odl[raw_param_name] = raw_remainder
+                                    break
+                        
+                        # Store successful-parse trailing bytes in the raw remainder column.
+                        if trailing:
+                            odl['RAW_REMAINDER_HEX'] = _format_raw_remainder_hex(trailing)
+                        
+                        # Successful CStruct Schema_Match.
+                        if trailing:
+                            consumed = len(raw_params) - len(trailing)
+                            schema_note = (
+                                f"Partial schema: {consumed}/{len(raw_params)} bytes consumed; "
+                                f"{len(trailing)} raw tail byte(s) exposed"
+                            )
+                            existing_schema_match = str(
+                                odl.get('Schema_Match') or ''
+                            ).strip()
+                            odl['Schema_Match'] = (
+                                f"{existing_schema_match}; {schema_note}"
+                                if existing_schema_match
+                                else schema_note
+                            )
+                        
+                        description = schema_description
                     except EOFError:
-                        log.warning(f"EOFError while parsing {c_string}")
-                        f.seek(- params_len, 1)
-                        params = extract_strings(f.read(params_len).decode('utf8', 'ignore'), map)
-                except AttributeError:
+                        try:
+                            partial = recover_structure_prefix(structure, raw_params)
+                            recovered = unobfucate_partial_strings(partial.values, map)
+                            failed_field = partial.failed_field or '<unknown>'
+                            raw_remainder = format_partial_raw_remainder(partial.raw_remainder)
+                            odl['Schema_Match'] = (
+                                f'Partial EOF: {failed_field} @ '
+                                f'0x{partial.failure_offset:08x}; '
+                                f'{partial.recovered_field_count} field(s) recovered; '
+                                f'{partial.bytes_consumed}/{partial.bytes_available} bytes consumed; '
+                                f'{partial.raw_remainder_len} raw tail byte(s) exposed'
+                            )
+
+                            visible_params = list(recovered)
+                            if not visible_params:
+                                # Preserve the previous raw-string fallback if
+                                # the only completed fields were hidden length/
+                                # unknown fields.  The Schema_Match marker still
+                                # makes the partial recovery explicit.
+                                visible_params.extend(
+                                    _normalize_param_items(
+                                        extract_strings(raw_params.decode('utf8', 'ignore'), map)
+                                    )
+                                )
+                            if raw_remainder:
+                                visible_params.append(raw_remainder)
+
+                            for param_index, param_value in enumerate(visible_params[:19], 1):
+                                odl[f'Param{param_index}'] = param_value
+                            params = ', '.join(visible_params)
+
+                            log.warning(
+                                'EOFError while parsing %s; recovered %d field(s) before %s '
+                                'at 0x%08x (%d/%d bytes consumed); exposed %d raw tail byte(s)',
+                                c_string,
+                                partial.recovered_field_count,
+                                failed_field,
+                                partial.failure_offset,
+                                partial.bytes_consumed,
+                                partial.bytes_available,
+                                partial.raw_remainder_len,
+                            )
+                        except Exception as recovery_error:
+                            log.warning(
+                                'EOFError while parsing %s; partial recovery failed: %s: %s',
+                                c_string,
+                                type(recovery_error).__name__,
+                                recovery_error,
+                            )
+                            log.debug(
+                                'Partial recovery traceback for %s',
+                                c_string,
+                                exc_info=True,
+                            )
+                            params = extract_strings(raw_params.decode('utf8', 'ignore'), map)
+                except AttributeError as e:
+                    #log.warning(f"AttributeError while parsing {c_string}: {e}")
                     params = extract_strings(f.read(params_len).decode('utf8', 'ignore'), map)
 
             else:
@@ -594,11 +855,13 @@ def process_odl(filename, map):
 
             odl['Key_Type'] = key_type
             odl['Code_File'] = data.code_file_name.decode('utf8', 'ignore')
-            odl['Flags'] = data.flags
+            odl['source_code_line_number'] = data.source_code_line_number
             odl['Function'] = data.code_function_name.decode('utf8', 'ignore')
             if hasattr(data_block, 'context_data') and data_block.context_data:
                 odl['Context_Data'] = extract_context_data(data_block.context_data)
             odl['Description'] = description
+            # Move raw CStruct remainder out of Params into its own column.
+            params = _move_raw_remainder_to_column(odl, params)
             odl['Params'] = params
             odl_rows.append(odl)
 
@@ -617,71 +880,280 @@ def process_odl(filename, map):
     return pd.DataFrame.from_records(odl_rows)
 
 
-def progress_bar(q, total, pb, value_label, key, gui=False):
-    while True:
-        count = q.get()
-        if count is None:
-            break
-        if gui:
-            progress_gui(total, count, pb, value_label, status=f'Parsing log files for {key}. Please wait....')
-        else:
-            progress(count, total, status=f'Parsing log files for {key}. Please wait....')
-        q.task_done()
+
+# Logging is disabled by default for the fast path. When enabled, workers
+# aggregate their own messages and return one compact batch per completed file.
+# There is deliberately no multiprocessing logging queue or per-record IPC.
+_WORKER_LOG_ENABLED = False
 
 
-def parse_odl(rootDir, key='', pb=False, value_label=False, gui=False):
+class _ODLBatchHandler(logging.Handler):
+    """Collect messages within a worker; collapse repeated messages."""
+
+    def __init__(self, level=logging.INFO):
+        super().__init__(level=level)
+        self.messages = {}
+
+    def emit(self, record):
+        try:
+            message = record.getMessage()
+            # Group the common per-record CStruct warning by structure name.
+            # Exact duplicate messages are grouped as well.
+            console_silent = bool(getattr(record, 'console_silent', False))
+            identity = (record.levelno, message, console_silent)
+            self.messages[identity] = self.messages.get(identity, 0) + 1
+        except Exception:
+            self.handleError(record)
+
+    def drain(self):
+        messages = [(level, message, count, console_silent)
+                    for (level, message, console_silent), count in self.messages.items()]
+        self.messages.clear()
+        return messages
+
+
+_WORKER_BATCH_HANDLER = None
+
+
+@contextmanager
+def _odl_logging(enabled, log_sink=None, level=logging.INFO):
+    """Optional parent-process sink, independent of root logging configuration.
+
+    No handler, formatter, queue, or log record is created when disabled.
+    """
+    was_disabled = log.disabled
+    old_level = log.level
+    old_propagate = log.propagate
+    handler = None
+    log.disabled = not enabled
+    if enabled:
+        # Honor the requested verbosity even when records propagate to the root
+        # logger (CLI --debug passes no dedicated log_sink).
+        log.setLevel(level)
+    if enabled and log_sink is not None:
+        handler = logging.StreamHandler(log_sink)
+        handler.setLevel(level)
+        handler.setFormatter(logging.Formatter(
+            '%(asctime)s, %(levelname)s, %(message)s',
+            datefmt='%Y-%m-%d %H:%M:%S'))
+        log.addHandler(handler)
+        # Prevent duplicate output to the GUI through the root logger.
+        log.propagate = False
+    try:
+        yield
+    finally:
+        if handler is not None:
+            log.removeHandler(handler)
+            handler.close()
+        log.disabled = was_disabled
+        log.setLevel(old_level)
+        log.propagate = old_propagate
+
+
+def _replay_worker_logs(messages):
+    for level, message, count, console_silent in messages:
+        if count > 1:
+            message = f'{message} (repeated {count} times)'
+        log.log(
+            level,
+            '%s',
+            message,
+            extra={'console_silent': console_silent},
+        )
+
+def _initialize_odl_worker(cstruct_definitions, keys, encoding, log_enabled=False, log_level=logging.INFO):
+    """Spawn-safe worker initialization from the parent's CStruct snapshot.
+
+    Windows ``spawn`` cannot share the live ``dissect.cstruct`` object from the
+    GUI/CLI process.  The parent therefore passes the exact definitions that
+    were successfully loaded at application startup.  Workers rebuild only the
+    lightweight parser object and never reopen, parse, or validate the YAML
+    ``*.cstruct`` files.
+    """
+    global cparser, dkey_list, utf_type, key_type
+    global _WORKER_LOG_ENABLED, _WORKER_BATCH_HANDLER
+    _WORKER_LOG_ENABLED = log_enabled
+    log.disabled = not log_enabled
+    if log_enabled:
+        # Do not inherit or write to GUI logging streams from a worker.
+        log.propagate = False
+        log.handlers.clear()
+        _WORKER_BATCH_HANDLER = _ODLBatchHandler(level=log_level)
+        log.setLevel(log_level)
+        log.addHandler(_WORKER_BATCH_HANDLER)
+    dkey_list = keys
+    utf_type = encoding
+    key_type = ''
+    decrypt.cache_clear()
+    _resolve_structure.cache_clear()
+
+    cparser = cstruct.cstruct()
+    cparser.load(headers)
+    for definition in cstruct_definitions or ():
+        cparser.load(definition)
+
+
+def _process_odl_job(job):
+    index, filename, obfuscation_map = job
+    frame = process_odl(filename, obfuscation_map)
+    if _WORKER_LOG_ENABLED:
+        log.debug(
+            "Parsed %s: %d ODL records",
+            os.path.basename(filename),
+            len(frame),
+            extra={'console_silent': True},
+        )
+        return index, frame, _WORKER_BATCH_HANDLER.drain()
+    return index, frame, None
+
+
+def parse_odl(rootDir, key='', pb=False, value_label=False, gui=False,
+              workers=None, parallel=None, log_enabled=False, log_sink=None,
+              log_level=logging.INFO, progress_callback=None):
+    """Parse ODL files in parallel across processes, preserving file order.
+
+    Set parallel=False to use the single-process reference path. Windows spawn
+    requires calling code to be guarded by if __name__ == '__main__' when used
+    from a standalone script. GUI widgets are never sent to worker processes.
+    """
+    # Disabled mode adds no queue, log records, or per-record communication.
+    with _odl_logging(log_enabled, log_sink, log_level):
+        if log_enabled:
+            log.info("ODL logging enabled; starting parse of %s", rootDir)
+        return _parse_odl_impl(rootDir, key, pb, value_label, gui,
+                               workers, parallel, log_enabled, log_level, progress_callback)
+
+
+def _parse_odl_impl(rootDir, key, pb, value_label, gui, workers,
+                    parallel, log_enabled, log_level, progress_callback=None):
     filenames = []
     obfuscation_maps = []
-    map = {}
-    q = queue.Queue()
+    obfuscation_map = {}
+    for path, _subdirs, files in os.walk(rootDir):
+        filenames.extend(os.path.join(path, file) for file in files
+                         if file.endswith(('.odl', '.odlgz', '.odlsent', '.aodl')))
+        obfuscation_maps.extend(os.path.join(path, file) for file in files
+                                if file == 'ObfuscationStringMap.txt')
+        for file in files:
+            if file in ('general.keystore', 'vault.keystore'):
+                read_keystore(os.path.join(path, file))
 
-    df = pd.DataFrame()
-
-    for path, subdirs, files in os.walk(rootDir):
-        filematch = ([os.path.join(path, file) for file in files if file.endswith(('.odl', '.odlgz', '.odlsent', '.aodl'))])
-        obfuscation_map = ([os.path.join(path, file) for file in files if file == "ObfuscationStringMap.txt"])
-        keystore_file = (os.path.join(path, file) for file in files if "general.keystore" in file or "vault.keystore" in file)
-
-        if filematch:
-            filenames += filematch
-        if obfuscation_map:
-            obfuscation_maps += obfuscation_map
-        if keystore_file:
-            for keystore in keystore_file:
-                read_keystore(keystore)
-
-    if obfuscation_maps:
-        for obfuscation_map_file in obfuscation_maps:
-            map = read_obfuscation_map(obfuscation_map_file, map)
+    for path in obfuscation_maps:
+        obfuscation_map = read_obfuscation_map(path, obfuscation_map)
 
     total = len(filenames)
-    if total == 0:
-        return df
-
-    results = []
-    counter = itertools.count(1)
-
-    def worker(filename):
-        log_df = process_odl(filename, map)
-        count = next(counter)
-        q.put(count)
-        return log_df
-
+    if not total:
+        return pd.DataFrame()
+    if not hasattr(cparser, 'Odl_header'):
+        load_cparser(_loaded_cstruct_dir or os.path.join(os.getcwd(), 'cstructs'))
     if gui:
         pb.configure(mode='determinate')
 
-    t = threading.Thread(target=progress_bar, args=(q, total, pb, value_label, key, gui,))
-    t.start()
+    decision = choose_odl_concurrency(
+        filenames,
+        workers=workers,
+        parallel=parallel,
+    )
+    count_workers = decision.workers
+    use_processes = decision.parallel and count_workers > 1
+    results = [None] * total
 
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        results = list(executor.map(worker, filenames))
+    log.info(
+        "ODL concurrency: %s (%d files, %.1f MiB, %d logical CPUs; %s)",
+        decision.label,
+        decision.workload.file_count,
+        decision.workload.total_bytes / (1024 * 1024),
+        decision.cpu_count,
+        decision.reason,
+    )
 
-    df = pd.concat(results, ignore_index=True, axis=0)
-    df = df.astype({
-         'File_Index': 'Int64',
-         'Flags': 'Int64'
-         })
+    def update_progress(count):
+        status = f'Parsing log files for {key} [{decision.label}]. Please wait....'
+        if progress_callback is not None:
+            progress_callback(total, count, status)
+        elif gui:
+            progress_gui(total, count, pb, value_label, status=status)
+        else:
+            progress(count, total, status=status)
 
-    q.put(None)
-    t.join()
+    # Surface the selected tuning before the first file completes so GUI/CLI
+    # users can see what Auto chose and can override it if desired.
+    update_progress(0)
+
+    if use_processes:
+        log.info(
+            "ODL workers reusing startup CStruct snapshot: %d compiled definitions; no worker CStruct file reloads",
+            len(_worker_cstruct_definitions),
+        )
+        # Spawn is explicit for Windows compatibility and deterministic state.
+        context = multiprocessing.get_context('spawn')
+        indexed = list(enumerate(filenames))
+        # Schedule larger files first to reduce the long-tail where one large
+        # ODL file is left running after all small files have completed.
+        indexed.sort(
+            key=lambda item: os.path.getsize(item[1]) if os.path.exists(item[1]) else 0,
+            reverse=True,
+        )
+        jobs = iter((i, filename, obfuscation_map) for i, filename in indexed)
+        with concurrent.futures.ProcessPoolExecutor(
+                max_workers=count_workers, mp_context=context,
+                initializer=_initialize_odl_worker,
+                initargs=(_worker_cstruct_definitions, dkey_list.copy(), utf_type, log_enabled, log_level)) as pool:
+            # Keep only a small multiple of workers in flight.  Large profiles
+            # can contain thousands of log files; submitting every Future at
+            # once adds unnecessary memory and scheduling overhead.
+            pending = {}
+            in_flight_limit = max(count_workers * 3, count_workers)
+
+            def submit_next():
+                try:
+                    job = next(jobs)
+                except StopIteration:
+                    return False
+                future = pool.submit(_process_odl_job, job)
+                pending[future] = job[0]
+                return True
+
+            for _ in range(min(in_flight_limit, total)):
+                if not submit_next():
+                    break
+
+            completed = 0
+            while pending:
+                done, _ = concurrent.futures.wait(
+                    pending,
+                    return_when=concurrent.futures.FIRST_COMPLETED,
+                )
+                for future in done:
+                    pending.pop(future, None)
+                    index, frame, messages = future.result()
+                    results[index] = frame
+                    if log_enabled and messages:
+                        _replay_worker_logs(messages)
+                    completed += 1
+                    update_progress(completed)
+                    submit_next()
+    else:
+        for index, filename in enumerate(filenames):
+            results[index] = process_odl(filename, obfuscation_map)
+            if log_enabled:
+                log.debug(
+                    "Parsed %s: %d ODL records",
+                    os.path.basename(filename),
+                    len(results[index]),
+                    extra={'console_silent': True},
+                )
+            update_progress(index + 1)
+
+    frames = [frame for frame in results if frame is not None and not frame.empty]
+    if not frames:
+        if log_enabled:
+            log.info("ODL parsing complete: no decoded records")
+        return pd.DataFrame()
+    if log_enabled:
+        log.info("ODL parsing complete: %d files, %d records", total, sum(len(frame) for frame in frames))
+    df = pd.concat(frames, ignore_index=True, copy=False)
+    for column in ('File_Index', 'source_code_line_number'):
+        if column in df.columns:
+            df[column] = df[column].astype('Int64')
     return df

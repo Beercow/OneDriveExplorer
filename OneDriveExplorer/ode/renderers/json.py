@@ -26,7 +26,6 @@ import base64
 import os
 import json
 import logging
-import pandas as pd
 
 log = logging.getLogger(__name__)
 

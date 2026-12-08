@@ -1,73 +1,111 @@
-""" AnimatedGIF - a class to show an animated gif without blocking the tkinter mainloop()
+"""Animated GIF label for Tkinter without blocking the Tk event loop.
 
-Copyright (c) 2016 Ole Jakob Skjelten <olesk@pvv.org>
-Released under the terms of the MIT license (https://opensource.org/licenses/MIT) as described in LICENSE.md
-
+The GIF frames are decoded once when the widget is created.  Animation then
+only swaps already-created ``PhotoImage`` instances, which keeps the UI much
+more responsive than reopening the GIF file for every frame.
 """
-import sys
-import time
-import tkinter as tk  # for Python3
-from tkinter import ttk
+from __future__ import annotations
+
+import tkinter as tk
 
 
 class AnimatedGif(tk.Label):
-    """
-    Class to show animated GIF file in a label
-    Use start() method to begin animation, and set the stop flag to stop it
-    """
-    def __init__(self, root, gif_file, delay=0.04, bg=''):
-        """
-        :param root: tk.parent
-        :param gif_file: filename (and path) of animated gif
-        :param delay: delay between frames in the gif animation (float)
-        """
-        ttk.Label.__init__(self, root)
-        self.root = root
-        self.configure(background=bg)
-        self.gif_file = gif_file
-        self.delay = delay  # Animation delay - try low floats, like 0.04 (depends on the gif in question)
-        self.stop = False  # Thread exit request flag
+    """Display an animated GIF using Tk ``after`` callbacks.
 
-        self._num = 0
+    ``start()`` and ``stop()`` are restart-safe.  ``subsample`` can be used to
+    render a smaller copy of the same GIF (for example ``4`` turns a 64x64 GIF
+    into a 16x16 toolbar indicator).
+    """
+
+    def __init__(self, root, gif_file, delay=0.04, bg="", *, subsample=1):
+        super().__init__(
+            root,
+            borderwidth=0,
+            highlightthickness=0,
+            background=bg or None,
+        )
+        self.root = root
+        self.gif_file = gif_file
+        self.delay = max(0.01, float(delay))
+        self.subsample = max(1, int(subsample))
+
+        self._frames: list[tk.PhotoImage] = []
+        self._frame_index = 0
+        self._after_id = None
+        self._running = False
+        self._load_frames()
+
+        if self._frames:
+            self.configure(image=self._frames[0])
+
+    def _load_frames(self):
+        index = 0
+        while True:
+            try:
+                frame = tk.PhotoImage(
+                    file=self.gif_file,
+                    format=f"gif -index {index}",
+                )
+            except tk.TclError:
+                break
+
+            if self.subsample > 1:
+                frame = frame.subsample(self.subsample, self.subsample)
+            self._frames.append(frame)
+            index += 1
+
+        # A malformed/unsupported image should not turn a busy indicator into
+        # an application-startup failure.  Leave the label empty instead.
+        if not self._frames:
+            try:
+                frame = tk.PhotoImage(file=self.gif_file)
+                if self.subsample > 1:
+                    frame = frame.subsample(self.subsample, self.subsample)
+                self._frames.append(frame)
+            except tk.TclError:
+                pass
 
     def start(self):
-        """ Starts non-threaded version that we need to manually update() """
-        self.start_time = time.time()  # Starting timer
-        self._animate()
+        """Start or resume the animation."""
+        if self._running or not self._frames:
+            return
+        self._running = True
+        self._show_next_frame()
 
     def stop(self):
-        """ This stops the after loop that runs the animation, if we are using the after() approach """
-        self.stop = True
+        """Stop the animation and cancel its pending Tk callback."""
+        self._running = False
+        if self._after_id is not None:
+            try:
+                self.after_cancel(self._after_id)
+            except (tk.TclError, ValueError):
+                pass
+            self._after_id = None
 
-    def _animate(self):
+    def _show_next_frame(self):
+        if not self._running or not self.winfo_exists() or not self._frames:
+            self._after_id = None
+            return
+
+        self.configure(image=self._frames[self._frame_index])
+        self._frame_index = (self._frame_index + 1) % len(self._frames)
         try:
-            self.gif = tk.PhotoImage(file=self.gif_file, format='gif -index {}'.format(self._num))  # Looping through the frames
-            self.configure(image=self.gif)
-            self._num += 1
-        except tk.TclError:  # When we try a frame that doesn't exist, we know we have to start over from zero
-            self._num = 0
-        if not self.stop:    # If the stop flag is set, we don't repeat
-            self.root.after(int(self.delay*1000), self._animate)
+            self._after_id = self.after(
+                max(1, int(self.delay * 1000)),
+                self._show_next_frame,
+            )
+        except tk.TclError:
+            self._after_id = None
+            self._running = False
 
+    def destroy(self):
+        self.stop()
+        super().destroy()
+
+    # Compatibility with the old helper.  Tk widgets must only be updated on
+    # the Tk thread, so these intentionally use the normal after-based loop.
     def start_thread(self):
-        """ This starts the thread that runs the animation, if we are using a threaded approach """
-        from threading import Thread  # We only import the module if we need it
-        self._animation_thread = Thread()
-        self._animation_thread = Thread(target=self._animate_thread).start()  # Forks a thread for the animation
+        self.start()
 
     def stop_thread(self):
-        """ This stops the thread that runs the animation, if we are using a threaded approach """
-        self.stop = True
-
-    def _animate_thread(self):
-        """ Updates animation, if it is running as a separate thread """
-        while self.stop is False:  # Normally this would block mainloop(), but not here, as this runs in separate thread
-            try:
-                time.sleep(self.delay)
-                self.gif = tk.PhotoImage(file=self.gif_file, format='gif -index {}'.format(self._num))  # Looping through the frames
-                self.configure(image=self.gif)
-                self._num += 1
-            except tk.TclError:  # When we try a frame that doesn't exist, we know we have to start over from zero
-                self._num = 0
-            except RuntimeError:
-                sys.exit()
+        self.stop()

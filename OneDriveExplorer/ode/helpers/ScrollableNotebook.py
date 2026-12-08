@@ -15,6 +15,7 @@ class ScrollableNotebook(ttk.Frame):
         self.notebookTab.bind("<<NotebookTabChanged>>",self._tabChanger)
         if wheelscroll==True: self.notebookTab.bind("<MouseWheel>", self._wheelscroll)
         slideFrame = ttk.Frame(self)
+        self.slideFrame = slideFrame
         slideFrame.place(relx=1.0, x=0, y=1, anchor=NE)
         self.menuSpace=30
         if tabmenu==True:
@@ -23,9 +24,11 @@ class ScrollableNotebook(ttk.Frame):
             bottomTab.bind("<1>",self._bottomMenu)
             bottomTab.pack(side=RIGHT)
         leftArrow = ttk.Label(slideFrame, text=" \u276E")
+        self.leftArrow = leftArrow
         leftArrow.bind("<1>",self._leftSlide)
         leftArrow.pack(side=LEFT)
         rightArrow = ttk.Label(slideFrame, text=" \u276F")
+        self.rightArrow = rightArrow
         rightArrow.bind("<1>",self._rightSlide)
         rightArrow.pack(side=RIGHT)
         self.notebookContent.bind("<Configure>", self._resetSlide)
@@ -73,6 +76,41 @@ class ScrollableNotebook(ttk.Frame):
     def forget(self,tab_id):
         self.notebookContent.forget(self.__ContentTabID(tab_id))
         self.notebookTab.forget(tab_id)
+
+    def close(self, tab_id):
+        """Remove and destroy a tab and its paired content frame.
+
+        ``ScrollableNotebook`` uses two synchronized notebooks: ``notebookTab``
+        owns the visible tab headers while ``notebookContent`` owns the actual
+        page widgets.  Removing only one side causes their indexes to diverge
+        and later tabs display the wrong content.
+
+        ``tab_id`` is the stable widget id returned by :meth:`tabs`, not a
+        positional child index.
+        """
+        content_id = self.__ContentTabID(tab_id)
+        tab_widget = self.nametowidget(tab_id)
+        content_widget = self.nametowidget(content_id)
+
+        self.notebookContent.forget(content_id)
+        self.notebookTab.forget(tab_id)
+
+        # Forgetting a ttk.Notebook tab does not destroy its child widget.
+        # Destroy both paired widgets so stale pages cannot be reused or leak.
+        content_widget.destroy()
+        tab_widget.destroy()
+
+        # Keep the content selection aligned with the visible tab selection.
+        # ttk normally chooses an adjacent tab after a close, but explicitly
+        # synchronizing here avoids depending on implementation details.
+        remaining = self.notebookTab.tabs()
+        if remaining:
+            try:
+                selected = self.notebookTab.select()
+                selected_index = self.notebookTab.index(selected)
+                self.notebookContent.select(selected_index)
+            except Exception:
+                pass
 
     def hide(self,tab_id):
         self.notebookContent.hide(self.__ContentTabID(tab_id))

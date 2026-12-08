@@ -115,7 +115,7 @@ def update_from_repo(gui=False):
 
 
 def parse_reg(reghive, account, df):
-    reg_handle = Registry.Registry(reghive)
+    reg_handle = reghive if hasattr(reghive, "open") else Registry.Registry(reghive)
     int_keys = reg_handle.open('SOFTWARE\\SyncEngines\\Providers\\OneDrive')
 
     od_keys = reg_handle.open(f'SOFTWARE\\Microsoft\\OneDrive\\Accounts\\{account}\\Tenants')
@@ -145,8 +145,8 @@ def find_parent(x, id_name_dict, parent_dict):
 
 def unicode_strings(buf, ouuid):
     uni_re = re.compile("(?:["
-                        "\w"
-                        "\s"
+                        r"\w"
+                        r"\s"
                         u"\u0020-\u007f"
                         u"\U0001F600-\U0001F64F"  # emoticons
                         u"\U0001F300-\U0001F5FF"  # symbols & pictographs
@@ -338,3 +338,41 @@ def permissions(_):
     if _ & 0x4000000000000000:
         perstr.append("EnumeratePermissions")
     return perstr
+
+
+def has_settings(data):
+    if isinstance(data, dict):
+        if 'settings' in data:
+            return True
+        return any(has_settings(v) for v in data.values())
+    return False
+
+
+def get_account(od_settings, od_list_sync):
+    """
+    Return the 'Account' from either od_settings or od_list_sync.
+
+    Priority:
+    - First non-boolean object in (od_settings, od_list_sync)
+    - If it has a 'comment' attribute, return comment['Account'] if present
+    - Else return .account attribute if present
+    - Else return None
+    """
+    # pick the first usable object
+    obj = next((x for x in (od_settings, od_list_sync)
+                if x is not None and not isinstance(x, bool)), None)
+
+    if obj is None:
+        return None
+    if hasattr(obj, 'comment'):
+        # use .get to avoid KeyError if 'Account' is missing
+        comment = getattr(obj, 'comment', {})
+        if isinstance(comment, dict):
+            return comment.get('Account')
+        # in case comment is not a dict but still indexable
+        try:
+            return comment['Account']
+        except Exception:
+            pass
+
+    return getattr(obj, 'account', None)

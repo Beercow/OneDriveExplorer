@@ -25,7 +25,10 @@
 import logging
 import codecs
 import json
+import ntpath
+import re
 import sqlite3
+from urllib.parse import quote
 from dissect import cstruct
 import pandas as pd
 from ode.utils import permissions, change_dtype
@@ -98,22 +101,49 @@ class SQLiteParser:
         else:
             return ''
 
+    @staticmethod
+    def _parent_name(path):
+        """Return the parent directory name for Windows paths using either separator."""
+        if not path:
+            return ''
+        normalized = ntpath.normpath(str(path).replace('/', '\\'))
+        parent = ntpath.dirname(normalized)
+        return ntpath.basename(parent)
+
+    @staticmethod
+    def _sqlite_readonly_uri(path):
+        """Build a SQLite read-only URI from a Windows or POSIX-style path."""
+        if not path:
+            return None
+
+        value = str(path).replace('\\', '/')
+        prefix = 'file:/' if re.match(r'^[A-Za-z]:/', value) else 'file:'
+        return f"{prefix}{quote(value, safe='/:')}?mode=ro"
+
     def parse_sql(self, sql_dir=False, sedb=False, sddb=False):
         if sql_dir:
-            self.account = sql_dir.rsplit('\\', 1)[-1]
-            sedb = f'file:/{sql_dir}/SyncEngineDatabase.db?mode=ro'
-            sddb = f'file:/{sql_dir}/SafeDelete.db?mode=ro'
+            sql_dir = str(sql_dir)
+            self.account = ntpath.basename(ntpath.normpath(sql_dir.replace('/', '\\')))
+            sedb_path = ntpath.join(sql_dir, 'SyncEngineDatabase.db')
+            sddb_path = ntpath.join(sql_dir, 'SafeDelete.db')
         else:
-            if sedb:
-                self.account = sedb.split('\\')[-2]
-            elif sddb:
-                self.account = sddb.split('\\')[-2]
-            sedb = f'file:/{sedb}?mode=ro'
-            sddb = f'file:/{sddb}?mode=ro'
+            sedb_path = sedb or None
+            sddb_path = sddb or None
+            source_path = sedb_path or sddb_path
+            self.account = self._parent_name(source_path)
+
+        if not self.account:
+            source_name = ntpath.basename(str(sedb_path or sddb_path or ''))
+            self.account = ntpath.splitext(source_name)[0] or 'Unknown'
+
+        sedb = self._sqlite_readonly_uri(sedb_path)
+        sddb = self._sqlite_readonly_uri(sddb_path)
 
         self.log.info(f'Start parsing {self.account}.')
 
         try:
+            if not sedb:
+                raise sqlite3.OperationalError('SyncEngineDatabase.db was not supplied')
             SyncEngineDatabase = sqlite3.connect(sedb, uri=True)
             cursor = SyncEngineDatabase.execute("SELECT value FROM __oddbm_schema WHERE name = 'version'")
             schema_version = cursor.fetchall()[0][0]
@@ -196,7 +226,7 @@ class SQLiteParser:
                 self.df = self.df.where(pd.notnull(self.df), None)
 
                 if self.df.empty:
-                    self.log.warning(f'{sql_dir}\SyncEngineDatabase.db is empty.')
+                    self.log.warning(f'{sedb_path} is empty.')
 
                 if schema_version >= 10:
                     self.graphMetadata = pd.read_sql_query("SELECT od_GraphMetadata_Records.* FROM od_GraphMetadata_Records INNER JOIN od_ClientFile_Records ON od_ClientFile_Records.resourceID = od_GraphMetadata_Records.resourceID", SyncEngineDatabase)
@@ -211,7 +241,7 @@ class SQLiteParser:
                     self.graphMetadata = pd.DataFrame(columns=['resourceID', 'Metadata'])
 
             except Exception as e:
-                self.log.warning(f'Unable to parse {sql_dir}\SyncEngineDatabase.db. {e}')
+                self.log.warning(f'Unable to parse {sedb_path}. {e}')
                 self.df = pd.DataFrame()
                 self.df_scope = pd.DataFrame()
                 self.graphMetadata = pd.DataFrame(columns=['resourceID', 'Metadata'])
@@ -227,6 +257,8 @@ class SQLiteParser:
             self.scopeID = []
 
         try:
+            if not sddb:
+                raise sqlite3.OperationalError('SafeDelete.db was not supplied')
             SafeDelete = sqlite3.connect(sddb, uri=True)
 
             try:
@@ -267,7 +299,7 @@ class SQLiteParser:
                 self.rbin_df['volumeId'] = self.rbin_df['volumeId'].apply(lambda x: '{}{}{}{}-{}{}{}{}'.format(*format(x, '08x')).upper())
 
             except Exception as e:
-                self.log.warning(f'Unable to parse {sql_dir}\SafeDelete.db. {e}')
+                self.log.warning(f'Unable to parse {sddb_path}. {e}')
                 self.rbin_df = pd.DataFrame()
 
             SafeDelete.close()

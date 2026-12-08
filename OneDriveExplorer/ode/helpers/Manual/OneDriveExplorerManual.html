@@ -1,1575 +1,1511 @@
 <!DOCTYPE html>
-            <html>
-                <head>                    
-                    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                    <meta http-equiv="content-type" content="text/html; charset=utf-8">
-                    <title>OneDriveExplorerManual.md</title>
-                    <style type="text/css">
-                    body {
-  font-family: Helvetica, arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
-  padding-top: 10px;
-  padding-bottom: 10px;
-  background-color: black;
-  color: white;
-  padding: 30px;
-}
-
-body > *:first-child {
-  margin-top: 0 !important;
-}
-
-body > *:last-child {
-  margin-bottom: 0 !important;
-}
-
-a {
-  color: #4183C4;
-}
-
-a.absent {
-  color: #cc0000;
-}
-
-a.anchor {
-  display: block;
-  padding-left: 30px;
-  margin-left: -30px;
-  cursor: pointer;
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-}
-
-h1, h2, h3, h4, h5, h6 {
-  margin: 20px 0 10px;
-  padding: 0;
-  font-weight: bold;
-  -webkit-font-smoothing: antialiased;
-  cursor: text;
-  position: relative;
-}
-
-h1:hover a.anchor, h2:hover a.anchor, h3:hover a.anchor, h4:hover a.anchor, h5:hover a.anchor, h6:hover a.anchor {
-  background: url("../../images/modules/styleguide/para.png") no-repeat 10px center;
-  text-decoration: none;
-}
-
-h1 tt, h1 code {
-  font-size: inherit;
-}
-
-h2 tt, h2 code {
-  font-size: inherit;
-}
-
-h3 tt, h3 code {
-  font-size: inherit;
-}
-
-h4 tt, h4 code {
-  font-size: inherit;
-}
-
-h5 tt, h5 code {
-  font-size: inherit;
-}
-
-h6 tt, h6 code {
-  font-size: inherit;
-}
-
-h1 {
-  font-size: 28px;
-  border-bottom: 2px solid #878787;
-  color: white;
-}
-
-h2 {
-  font-size: 24px;
-  border-bottom: 1px solid #878787;
-  color: white;
-}
-
-h3 {
-  font-size: 18px;
-}
-
-h4 {
-  font-size: 16px;
-}
-
-h5 {
-  font-size: 14px;
-}
-
-h6 {
-  color: #777777;
-  font-size: 14px;
-}
-
-p, blockquote, ul, ol, dl, table, pre {
-  margin: 15px 15px;
-}
-
-hr {
-  background: transparent url("../../images/modules/pulls/dirty-shade.png") repeat-x 0 0;
-  border: 0 none;
-  color: #878787;
-  height: 4px;
-  padding: 0;
-}
-
-body > h2:first-child {
-  margin-top: 0;
-  padding-top: 0;
-}
-
-body > h1:first-child {
-  margin-top: 0;
-  padding-top: 0;
-}
-
-body > h1:first-child + h2 {
-    margin-top: 0;
-    padding-top: 0;
-}
-body > h3:first-child, body > h4:first-child, body > h5:first-child, body > h6:first-child {
-  margin-top: 0;
-  padding-top: 0;
-}
-
-a:first-child h1, a:first-child h2, a:first-child h3, a:first-child h4, a:first-child h5, a:first-child h6 {
-  margin-top: 0;
-  padding-top: 0;
-}
-
-h1 p, h2 p, h3 p, h4 p, h5 p, h6 p {
-  margin-top: 0;
-}
-
-li p.first {
-  display: inline-block;
-}
-
-li.task-list-item {
-  list-style-type: none;
-}
-
-ul, ol {
-  padding-left: 30px;
-}
-
-ul :first-child, ol :first-child {
-  margin-top: 0;
-}
-
-ul :last-child, ol :last-child {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-dl {
-  padding: 0;
-}
-
-dl dt {
-  font-size: 14px;
-  font-weight: bold;
-  font-style: italic;
-  padding: 0;
-  margin: 15px 0 5px;
-}
-
-dl dt:first-child {
-  padding: 0;
-}
-
-dl dt > :first-child {
-  margin-top: 0;
-}
-
-dl dt > :last-child {
-  margin-bottom: 0;
-}
-
-dl dd {
-  margin: 0 0 15px;
-  padding: 0 15px;
-}
-
-dl dd > :first-child {
-  margin-top: 0;
-}
-
-dl dd > :last-child {
-      margin-bottom: 0;
-}
-
-blockquote {
-  border-left: 4px solid #dddddd;
-  padding: 0 15px;
-  color: #777777;
-}
-
-blockquote > :first-child {
-  margin-top: 0;
-}
-
-blockquote > :last-child {
-  margin-bottom: 15px;
-}
-
-table {
-  width:100%;
-  padding: 0;
-}
-
-table tr {
-  border-top: 1px solid #878787;
-  background-color: white;
-  color: black;
-  margin: 0;
-  padding: 0;
-}
-
-table tr:nth-child(2n) {
-  background-color: #a4a4a4;
-}
-
-table tr th {
-  font-weight: bold;
-  background-color: white;
-  border: 1px solid #878787;
-  margin: 0;
-  padding: 6px 13px;
-}
-
-table tr td {
-  border: 1px solid #878787;
-  background-color: #a4a4a4;
-  margin: 0;
-  padding: 6px 13px;
-}
-
-table tr th :first-child, table tr td :first-child {
-  margin-top: 0;
-}
-
-table tr th :last-child, table tr td :last-child {
-  margin-bottom: 0;
-}
-
-img {
-  max-width: 100%;
-}
-
-span.frame {
-  display: block;
-  overflow: hidden;
-}
-
-span.frame > span {
-  border: 1px solid #dddddd;
-  display: block;
-  float: left;
-  overflow: hidden;
-  margin: 13px 0 0;
-  padding: 7px;
-  width: auto;
-}
-
-span.frame span img {
-  display: block;
-  float: left;
-}
-
-span.frame span span {
-  clear: both;
-  color: #333333;
-  display: block;
-  padding: 5px 0 0;
-}
-
-span.align-center {
-  display: block;
-  overflow: hidden;
-  clear: both;
-}
-
-span.align-center > span {
-  display: block;
-  overflow: hidden;
-  margin: 13px auto 0;
-  text-align: center;
-}
-
-span.align-center span img {
-  margin: 0 auto;
-  text-align: center;
-}
-
-span.align-right {
-  display: block;
-  overflow: hidden;
-  clear: both;
-}
-
-span.align-right > span {
-  display: block;
-  overflow: hidden;
-  margin: 13px 0 0;
-  text-align: right;
-}
-
-span.align-right span img {
-  margin: 0;
-  text-align: right;
-}
-
-span.float-left {
-  display: block;
-  margin-right: 13px;
-  overflow: hidden;
-  float: left;
-}
-
-span.float-left span {
-  margin: 13px 0 0;
-}
-
-span.float-right {
-  display: block;
-  margin-left: 13px;
-  overflow: hidden;
-  float: right;
-}
-
-span.float-right > span {
-  display: block;
-  overflow: hidden;
-  margin: 13px auto 0;
-  text-align: right;
-}
-
-code, tt {
-  margin: 0 2px;
-  padding: 0 5px;
-  white-space: nowrap;
-  border: 1px solid #9a9a9a;
-  background-color: #a4a4a4;
-  border-radius: 3px;
-}
-
-pre code {
-  margin: 0;
-  padding: 0;
-  white-space: pre;
-  border: none;
-  background: transparent;
-}
-
-.highlight pre {
-  background-color: #a4a4a4;
-  border: 1px solid #878787;
-  font-size: 13px;
-  line-height: 19px;
-  overflow: auto;
-  padding: 6px 10px;
-  border-radius: 3px;
-}
-
-pre {
-  display: inline-block;
-  background-color: #a4a4a4;
-  border: 1px solid #878787;
-  font-size: 13px;
-  line-height: 19px;
-  overflow: auto;
-  padding: 6px 10px;
-  border-radius: 3px;
-}
-
-div {
-    display: inline;
-}
-
-.column {
-  float: left;
-  padding: 6px 20px;
-}
-
-/* Clear floats after the columns */
-.row:after {
-  content: "";
-  display: table;
-  clear: both;
-}
-
-legend {
-  color:white;
-}
-
-/* Syntax Highlighting */
-
-.plainText {
- background-color: #FFFFFF;
- color: #000000;
-}
-.htmlServerSideScript {
- background-color: #FFFF00;
-}
-.htmlComment {
- color: #307F30;
-}
-.htmlTagDelimiter {
- color: #7F7FFF;
-}
-.htmlElementName {
- color: #CC6C4E;
-}
-.htmlAttributeName {
- color: #FF0000;
-}
-.htmlAttributeValue {
- color: #7F7FFF;
-}
-.htmlOperator {
- color: #7F7FFF;
-}
-.comment {
- color: #307F30;
-}
-.xmlDocTag {
- color: #808080;
-}
-.xmlDocComment {
- color: #307F30;
-}
-.string {
- color: #CC6C4E;
-}
-.stringCSharpVerbatim {
- color: #CC6C4E;
-}
-.keyword {
- color: #7F7FFF;
-}
-.preprocessorKeyword {
- color: #7F7FFF;
-}
-.htmlEntity {
- color: #FF0000;
-}
-.xmlAttribute {
- color: #E30000;
-}
-.xmlAttributeQuotes {
- color: #000000;
-}
-.xmlAttributeValue {
- color: #7F7FFF;
-}
-.xmlCDataSection {
- color: #808080;
-}
-.xmlComment {
- color: #307F30;
-}
-.xmlDelimiter {
- color: #7F7FFF;
-}
-.xmlName {
- color: #CC6C4E;
-}
-.className {
- color: #48D1CC;
-}
-.cssSelector {
- color: #CC6C4E;
-}
-.cssPropertyName {
- color: #FF0000;
-}
-.cssPropertyValue {
- color: #7F7FFF;
-}
-.sqlSystemFunction {
- color: #FF00FF;
-}
-.powershellAttribute {
- color: #B0E0E6;
-}
-.powershellOperator {
- color: #808080;
-}
-.powershellType {
- color: #008080;
-}
-.powershellVariable {
- color: #E30000;
-}
-.type {
- color: #008080;
-}
-.typeVariable {
- color: #008080;
- font-style: italic;
-}
-.namespace {
- color: #000080;
-}
-.constructor {
- color: #800080;
-}
-.predefined {
- color: #000080;
-}
-.pseudoKeyword {
- color: #000080;
-}
-.stringEscape {
- color: #808080;
-}
-.controlKeyword {
- color: #7F7FFF;
-}
-.number {
-}
-.operator {
-}
-.delimiter {
-}
-.markdownHeader {
- font-weight: bold;
-}
-.markdownCode {
- color: #008080;
-}
-.markdownListItem {
- font-weight: bold;
-}
-.italic {
- font-style: italic;
-}
-.bold {
- font-weight: bold;
-}
-
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneDriveExplorer User Manual</title>
 <style>
-    .dataSources {
-        width: 10%;
-        text-align: center;
-    }
-    .dataSources th {
-        background: #010001;
-        color: white;
-        word-wrap: break-word;
-        text-align: center;
-    }
-    .dataSources tr:nth-child(2) td {
-        background: #ffe9a0;
-        text-align: center;
-    }
-    .dataSources tr:nth-child(3) td {
-        background: #85be1e;
-    }
-    .dataSources tr:nth-child(4) td {
-        background: #eaf5d3;
-    }
-    .dataSources tr:nth-child(5) td {
-        background: #db701a;
-    }
-    .dataSources tr:nth-child(6) td {
-        background: #fde5d3;
-    }
-</style>
-                    </style>
-                </head>
-                <body style="">
-                <h1 id="0">OneDriveExplorer</h1>
-<p id="2"><img src="./Images/ode.png" alt="" /></p>
-<p id="4"><strong>Revision history</strong><br />
-2022-11-08 Rev. 1 - Initial Release<br />
-2022-12-07 Rev. 2 - Updated for v2022.12.08<br />
-2023-03-10 Rev. 3 - Updated for v2023.03.10<br />
-2023-05-05 Rev. 4 - Updated for v2023.05.05<br />
-2023-09-07 Rev. 5 - Updated for v2023.09.07<br />
-2023-12-13 Rev. 6 - Updated for v2023.12.13<br />
-2024-10-31 Rev. 7 - Updated for v2024.11.01<br />
-2025-05-13 Rev. 8 - Updated for v2025.05.13</p>
-<h2 id="14">OneDriveExplorer GUI Introduction</h2>
-<p id="15">OneDriveExplorer GUI is used to view the contents of &lt;UserCid&gt;.dat files. It can load multiple settings, logs, and $Recycle.bin files at once. Search across all settings files, view OneDrive logs and much more.</p>
-<h2 id="16">Getting Started</h2>
-<p id="17">After starting OneDriveExplorer, the OneDrive data view is displayed.</p>
-<p id="19"><img src="./Images/startup.png" alt="" /></p>
-<p id="21">Settings for themes, fonts, logs, output to csv, json, html are saved and reloaded between program executions. You can reset these options by deleting the ode.settings file.</p>
-<h3 id="23">OneDrive Data View sections</h3>
-<p id="24">There are five sections to the main interface.</p>
-<h4 id="26">Navigation Pane</h4>
-<p id="27">On the left-hand side of the window is the navigation pane. This pane displays the &lt;UserCid&gt;.dat and SQLite files that have been loaded and the folder structure of OneDrive. Once a &lt;UserCid&gt;.dat and/or SQLite file has been loaded and a folder has been selected, a context menu is available by right clicking on the folder. Context menu options will be discussed later.</p>
-<h4 id="29">File/Folder Pane</h4>
-<p id="30">The file/folder pane shows the contents of the folder selected in the navigation pane along with it's OneDrive status. Once a file/folder has been loaded and a folder has been selected, a context menu is available by right clicking on the file/folder. Context menu options will be discussed later.</p>
-<h5 id="32">Status</h5>
-<p id="33">File folder status is a s follows:<br />
-<img src="./Images/blog2.png" alt="" /></p>
-<p id="36"><span style="color:red">*Note: Not Synced and Not Linked do not exist on the endpoint. These are artifacts of syncing and linking libraries.</span></p>
-<h4 id="38">Details</h4>
-<p id="39">The Details pane shows detailed information about the folder/file selected. Information includes name, type, path, parentid, driveitemid, etag, and number of children.</p>
-<h4 id="41">Log Entries</h4>
-<p id="42">The Log Entries pane shows related logs to the folder/file selected. This will only be populated if the OneDrive logs are parsed along with the &lt;UserCid&gt;.dat/SQLite file. This will be discussed in more detail.</p>
-<h4 id="44">Status bar</h4>
-<p id="45">Across the bottom of the interface is a status bar as seen below.</p>
-<p id="47"><img src="./Images/status.png" alt="" /></p>
-<p id="49">The status bar contains a progress bar for the current running job and the total number of messages available on the Message form.<br />
-Double clicking on the Total messages counter will show the Messages form. I there are any errors in the Messages form, the background will be yellow. If there are any errors, the background will be red. When the Messages form is viewed, the background will change back to the default color.</p>
-<h3 id="52">Main Menu</h3>
-<p id="53">The main menu contains options for loading &lt;UserCid&gt;.dat files, preferences, themes, etc. Many of the menu items have shortcut keys. Pressing the keys shown by a menu item will activate the menu item.<br />
-The next sections below will detail the submenus.</p>
-<h4 id="56">File</h4>
-<p id="57">The File menu contains options for loading OneDrive settings files and exporting.</p>
-<p id="59"><img src="./Images/file_menu.png" alt="" /></p>
-<ul id="61">
-<li id="61">Live system: Preforms a scan of the live system and loads any OneDrive information found. *Must be run as Administrator.</li>
-<li id="62">OneDrive settings: Allows for loading/unloading OneDrive settings files. OneDrive settings will be discussed below.</li>
-<li id="63">OneDrive logs: Allows for loading/unloading OneDrive ODL logs.</li>
-<li id="64">Project: Allows for loading/saving of projects. Projects will be discussed below.</li>
-<li id="65">Export 'OneDrive Folders': Exports what is shown in the OneDrive Folders tab.<br />
-As an example, if the OneDrive Folders tab looks like this:</li>
-</ul>
-<p id="68"><img src="./Images/onedrive_folders.png" alt="" /></p>
-<p id="70">Exporting to PDF would generate a PDF file that contains the following:</p>
-<p id="72"><img src="./Images/onedrive_folders2.png" alt="" /></p>
-<p id="74">This can be useful for adding to reports or other documentation.</p>
-<h4 id="76">Options</h4>
-<p id="77">The Options menu contains items for the look and feel and preferences of OneDriveExplorer.</p>
-<p id="79"><img src="./Images/options_menu.png" alt="" /></p>
-<ul id="81">
-<li id="81">Font: Change the font type, style, and size. Applies to the Details, Log entries, and Log tabs.</li>
-<li id="82">Skins: Change the overall look of OneDriveExplorer.</li>
-<li id="83">Sync with Github: Downloads the latest Cstructs from <a href="https://github.com/Beercow/ODEFiles">https://github.com/Beercow/ODEFiles</a></li>
-<li id="84">Preferences: Program options such as auto save, disabling the user hive dialog, and ODL settings.</li>
-</ul>
-<p id="86">The Preferences dialog allows you to change various OneDriveExplorer settings as seen below.</p>
-<p id="88"><img src="./Images/preferences.png" alt="" /></p>
-<h4 id="90">View</h4>
-<p id="91">The View menu contains two options: Messages and CStructs.</p>
-<p id="93"><img src="./Images/view.png" alt="" /></p>
-<h5 id="95">Messages</h5>
-<p id="96">Messages toggles the visibility of the Messages window. The messages window displays status messages on the parsing process. The total number of messages is also shown on the main window's bottom status bar to the far right. Double clicking the message count will also show the Messages window.</p>
-<p id="98"><img src="./Images/messages.png" alt="" /></p>
-<p id="100">As mentioned above, the background of the messages count will be yellow if a warning message exists and red if an error message exists. The background will return to default when the Messages window is shown.<br />
-The Messages window contains two options. One for clearing the messages and the other to export the messages. Exporting the messages can be useful for troubleshooting the application.</p>
-<p id="103"><img src="./Images/messages_number.png" alt="" /></p>
-<h5 id="105">CStructs</h5>
-<p id="106">The CStructs option displays a list of available cstructs for a given code file. Details include author, functions, and description. CStructs will be discussed in more detail in a dedicated section of this manual.</p>
-<h4 id="108">Help</h4>
-<p id="109">The help menu contains two options: Quick help and About.</p>
-<h2 id="111">Using OneDriveExplorer</h2>
-<h3 id="112">Loading data</h3>
-<p id="113">Loading data in OneDriveExplorer can happen in multiple ways. This includes Live system, &lt;UserCid&gt;.dat files, ODL logs, output from command line runs, projects, etc. The following sections will walk through loading data in OneDriveExplorer.</p>
-<h4 id="115">Live system</h4>
-<p id="116">*Note: OneDriveExplorer must be run as an administrator of this option to be enabled.<br />
-Live system scans the current system looking for &lt;UserCid&gt;.dat/SQLite, NTUSER.dat, $Recycle.Bin, and OneDrive logs (if log parsing is enabled). Information will be parsed and loaded into OneDriveExplorer.</p>
-<p id="119"><img src="./Images/live.png" alt="" /></p>
-<h4 id="121">OneDrive metadata</h4>
-<p id="122">OneDrive metadat contains three options for loading a user's profile, individual files, or saved data from OneDriveExplorer.</p>
-<p id="124"><img src="./Images/odsettings.png" alt="" /></p>
-<h5 id="126">Profile</h5>
-<p id="127">Use this option to load a user's OneDrive profile. Default location is <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\</em>. Once the folder is selected, OneDriveExplorer will prompt to load a User Hive and the $Recycle.Bin folder.</p>
-<p id="129"><img src="./Images/userhive.png" alt="" /></p>
-<p id="131"><img src="./Images/recbin.png" alt="" /></p>
-<p id="133">You can bypass these dialogs in one of two ways:</p>
-<ul id="134">
-<li id="134">Holding down SHIFT when loading &lt;UserCid&gt;.dat</li>
-<li id="135">In the Preferences dialog</li>
-</ul>
-<p id="137"><img src="./Images/preferences1.png" alt="" /></p>
-<h5 id="139">Load Individual Files</h5>
-<p id="140">Use this option to loose or individual OneDrive metadata files. When selected, OneDriveExplorer will present options for metadata files to load.</p>
-<p id="142"><img src="./Images/loose.png" alt="" /></p>
-<p id="144">Default location for metadata files:<br />
-<strong>&lt;userCid&gt;.dat</strong>: <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\settings\&lt;Personal\Business[1-9]&gt;</em><br />
-<strong>SyncEngineDatabase.db</strong>: <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\settings\&lt;Personal\Business[1-2]&gt;</em><br />
-<strong>SafeDelete.db</strong>: <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\settings\&lt;Personal\Business[1-9]&gt;</em><br />
-<strong>Microsoft.ListSync.db</strong>: <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\ListSync\Business1[1-9]\settings\&lt;Personal\Business[1-9]&gt;</em><br />
-<strong>Microsoft.FileUsageSync.db</strong>: <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\ListSync\Business1[1-9]\settings\&lt;Personal\Business[1-9]&gt;</em><br />
-<strong>NTUSER.DAT</strong>: <em>%USERPROFILE%</em><br />
-<strong>$Recycle.Bin</strong>: <em>%SystemDrive%</em></p>
-<h5 id="153">Import Saved data</h5>
-<p id="154">Import Saved Data has two options. Import JSON and Import CSV.</p>
-<p id="156"><img src="./Images/import_saved_data.png" alt="" /></p>
-<h6 id="158">Import JSON</h6>
-<p id="159">Import JSON allows for loading a previously saved JSON file from the command line or GUI application.</p>
-<h6 id="161">Import CSV</h6>
-<p id="162">Import CSV allows for loading a previously saved CSV file from the command line or GUI application.</p>
-<p id="164"><img src="./Images/import_csv.png" alt="" /></p>
-<h4 id="166">OneDrive logs</h4>
-<p id="167">*Note: This option is only available if enabled in the Preferences dialog.<br />
-OneDrive logs contains two options for loading ODL data: Load ODL logs and Import csv. OneDrive logs will be discussed later.</p>
-<p id="170"><img src="./Images/odlogs.png" alt="" /></p>
-<h5 id="172">Load ODL logs</h5>
-<p id="173">Use this option to load OneDrive log files. The default location is <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\logs\&lt;Personal\Business&gt;</em>. If the <em>ObfuscationStringMap.txt</em> or <em>general.keystor</em> file is found, it will be used to automatically deobfuscate the logs.</p>
-<h5 id="175">Import CSV</h5>
-<p id="176">Import CSV allows for loading a previously saved CSV file from the command line or GUI application.</p>
-<h4 id="178">Projects</h4>
-<p id="179">Projects allow you to load one or more &lt;UserCid&gt;.dat and log files; save the currently loaded &lt;UserCid&gt;.dat and log files. This allows for quickly loading the same &lt;UserCid&gt;.dat and log files for a particular case versus loading the files individually. Projects are saved with a <em>.ode_proj</em> extension.</p>
-<h3 id="181">Selecting columns</h3>
-<p id="182">Columns can be added or removed by right clicking the column header in the file/folder pane. Columns that can be selected include Date Created, Date Accessed, Date Modified, and Size. The version of ONeDrive determines if this data will be available.</p>
-<p id="184"><img src="./Images/columns.png" alt="" /></p>
-<h3 id="186">Selecting Folders/Files</h3>
-<p id="187">Selecting Folders/Files in OneDriveExplorer works much the same as it does in Windows Explorer. Clicking the small arrow to the left of the folder or double clicking the folder will expand that folder.</p>
-<h3 id="189">Finding Folders/Files</h3>
-<p id="190">The top of the OneDrive Folders tab contains a simple entry box to enter text to find. If the text is found, the Folders/Files will be populated in the middle pane.</p>
-<p id="192"><img src="./Images/find.png" alt="" /></p>
-<h3 id="194">Folders/Files context menu</h3>
-<p id="195">The context menu changes dynamically depending on what you right click on. Most common functions are copy Name, Path, Details, or Log Entries. Folder entries allow for expanding and collapsing the tree structure. Top level entries have the option to unload the entire OneDrive folder structure.</p>
-<p id="197"><img src="./Images/context.png" alt="" /></p>
-<h3 id="199">File/Folder Details Pane</h3>
-<p id="200">When a Folder/File is selected, the Details pane is populated with various data about the selection. There can be up to four tabs with different information about the file/folder.</p>
-<p id="202"><img src="./Images/details.png" alt="" /></p>
-<p id="204"><strong><u>These include:</u></strong></p>
-<ul id="205">
-<li id="205"><strong>Details</strong>: Basic details for the file/folder
-<ul id="206">
-<li id="206">Name: Name of the Folder/File</li>
-<li id="207">Path: Full path to Folder/File</li>
-<li id="208">Size: Size of file</li>
-<li id="209">Hash: Hash of file
-<ul id="210">
-<li id="210">SHA1</li>
-<li id="211">quickXor</li>
-</ul>
-</li>
-<li id="212">parentResourceID: Specifies the identifier of the parent item</li>
-<li id="213">resourceID: Represents a file/folder stored in OneDrive</li>
-<li id="214">eTag: ETag for the entire item (metadata + content)<br />
-<br></li>
-</ul>
-</li>
-<li id="216"><strong>Metadata</strong>: Additional metadata about the file if available
-<ul id="217">
-<li id="217">resourceID: Represents a file/folder stored in OneDrive</li>
-<li id="218">fileName: Name of file</li>
-<li id="219">spoCompositeID: A unique ID that is a composite of the following values:
-<ul id="220">
-<li id="220">siteID</li>
-<li id="221">webID</li>
-<li id="222">listID</li>
-</ul>
-</li>
-<li id="223">createdBy: User that created the file</li>
-<li id="224">modified by: Last user to modify file</li>
-<li id="225">fileExtension: The extension of the file</li>
-<li id="226">lastWriteCount: Number indicating order files were written to<br />
-<br></li>
-</ul>
-</li>
-<li id="228"><strong>MetadataJSON</strong>: Contains information related to image, audio, and video files<br />
-<br></li>
-<li id="230"><strong>filePolicies</strong>: Contains information about the policies applied to the file in OneDrive</li>
-</ul>
-<h3 id="232">OneDrive Logs</h3>
-<p id="233">OneDrive logs are stored as binary files with extensions .odl, .odlgz, .odlsent and .aold usually found in the following location: <em>%USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\logs\&lt;Personal\Business&gt;</em>. When loaded, new tabs will be populated with the logs for each user next to the OneDrive Folders tab.</p>
-<p id="235"><img src="./Images/logs.png" alt="" /></p>
-<p id="237">Selecting one of these tabs will bring up the logs for that user. From the log tab, you can sort columns and pop out individual cells.<br />
-From the OneDrive Folders tab, selecting a file/folder will populate the Log Entries tab with some, not all, of the logs associated with the file/folder. This can be useful to see what activities have taken place on the file/folder.</p>
-<p id="240"><img src="./Images/logs2.png" alt="" /></p>
-<h3 id="242">Email Data View sections</h3>
-<p id="243">There are three sections to the Email data view.</p>
-<p id="245"><img src="./Images/email.png" alt="" /></p>
-<h4 id="247">Email List</h4>
-<p id="248">List of emails and dates that are contained in the OneDrive metadata.</p>
-<h4 id="250">Email Information</h4>
-<p id="251">Information on the selected email such as: Subject, ConversationId, From, To, Date, and File Name.</p>
-<h4 id="253">File data</h4>
-<p id="254">This section contains information on the file being shared in the email.</p>
-<h3 id="256">Meeting Data View sections</h3>
-<p id="257">There are four sections to the Meeting data view.</p>
-<p id="259"><img src="./Images/meeting.png" alt="" /></p>
-<h4 id="261">Meeting List</h4>
-<p id="262">List of meetings that are contained in the OneDrive metadata.</p>
-<h4 id="264">Meeting Information</h4>
-<p id="265">Information on the selected meeting such as: Title, ICalUid, ConversationId, MeetingStartTime, isRecurring, File Name, File Share Data.</p>
-<h4 id="267">File data</h4>
-<p id="268">This section contains information on the file being shared in the meeting.</p>
-<h4 id="270">Participant List</h4>
-<p id="271">List of participants in the meeting.</p>
-<h3 id="273">Event Data View sections</h3>
-<p id="274">There are four sections to the Event data view.</p>
-<p id="276"><img src="./Images/event.png" alt="" /></p>
-<h4 id="278">Event List</h4>
-<p id="279">List of events that are contained in the OneDrive metadata.</p>
-<h4 id="281">Event Information</h4>
-<p id="282">Information on the selected event such as: Title, ICalUid, ConversationId, MeetingStartTime, isRecurring, File Name, File Share Data.</p>
-<h4 id="284">File data</h4>
-<p id="285">This section contains information on the file being shared in the event.</p>
-<h4 id="287">Participant List</h4>
-<p id="288">List of participants in the event.</p>
-<h3 id="290">Chat Data View sections</h3>
-<p id="291">There are three sections to the Chat data view.</p>
-<p id="293"><img src="./Images/chat.png" alt="" /></p>
-<h4 id="295">Chat List</h4>
-<p id="296">List of Teams chats that are contained in the OneDrive metadata.</p>
-<h4 id="298">File data</h4>
-<p id="299">This section contains information on the file being shared in the Teams chat.</p>
-<h4 id="301">Participant List</h4>
-<p id="302">List of participants in the Teams Chat.</p>
-<h3 id="304">Note Data View sections</h3>
-<p id="305">There are three sections to the Note data view. These are Teams chats that are with the user only.</p>
-<p id="307"><img src="./Images/note.png" alt="" /></p>
-<h4 id="309">Note List</h4>
-<p id="310">List of Teams chats that are contained in the OneDrive metadata.</p>
-<h4 id="312">File data</h4>
-<p id="313">This section contains information on the file being shared in the Teams chat.</p>
-<h4 id="315">Participant List</h4>
-<p id="316">List of participants in the Teams Chat.</p>
-<h3 id="318">SharePoint Data View sections</h3>
-<p id="319">There are three sections to the SharePoint data view. These are Teams chats that are with the user only.</p>
-<p id="321"><img src="./Images/sharepoint.png" alt="" /></p>
-<h4 id="323">SharePoint List</h4>
-<p id="324">List of SharePoint sites that are contained in the OneDrive metadata.</p>
-<h4 id="326">SharePoint Shared files</h4>
-<p id="327">List of files shared with the user from SharePoint.</p>
-<h4 id="329">File data</h4>
-<p id="330">This section contains information on the file being shared from SharePoint.</p>
-<h3 id="332">CStructs</h3>
-<p id="333">cstruct files provide a means to better parse ODL entries. The parameters of ODL entries consist of structured binary data and are parsed with a regex looking for ascii characters. cstruct files give us a means to define the structured data and extract it accordingly.</p>
-<p id="335">CStructs live under the main OneDriveExplorer directory in a subdirectory called 'cstructs'. If you would like to load cstruct files from a different directory, use the --cstructs switch when starting OneDriveExplorer</p>
-<blockquote id="337">
-<p id="337">OneDriveExplorer.exe --cstructs &lt;folder_path&gt;</p>
-</blockquote>
-<p id="339">When OneDriveExplorer is started, it looks for all files matching that pattern in the cstructs folder. It then verifies that each file found is a valid cstruct file. IF it is, the cstruct is made available to OneDriveExplorer.</p>
-<p id="341">To view all available cstructs, use the View | CStructs menu option. When this is selected the following dialog is displayed:</p>
-<p id="343"><img src="./Images/cstructs.png" alt="" /></p>
-<p id="345">To get additional details about the cstruct, click the Add'l Info button. The following dialog will be displayed:</p>
-<p id="347"><img src="./Images/add_info.png" alt="" /></p>
-<h1 id="349">OneDriveExplorer</h1>
-<h2 id="350">OneDriveExplorer Introduction</h2>
-<p id="351">OneDriveExplorer is a tool used to parse &lt;UserCid&gt;.dat files and reconstruct the folder structure of OneDrive. &lt;UserCid&gt;.dat files are commonly found at %USERPROFILE%\%AppData%\Local\Microsoft\OneDrive\settings\&lt;Personal\Business&gt;</p>
-<h2 id="353">Getting started</h2>
-<p id="355">Running OneDriveExplorer.exe without any arguments displays a list of command line options:</p>
-<pre><code id="357">usage: OneDriveExplorer.py [-h] [--LIVE LIVE] [--PROFILE PROFILE] [--SETTINGS_DAT SETTINGS_DAT]
-                           [--SYNC_ENGINE SYNC_ENGINE] [--SAFE_DEL SAFE_DEL] [--LIST_SYNC LIST_SYNC]
-                           [--FILE_USAGE_SYNC FILE_USAGE_SYNC] [--REG_HIVE REG_HIVE] [--RECYCLE_BIN RECYCLE_BIN]
-                           [--LOGS [LOGS]] [--output-dir OUTPUT_DIR] [--csv] [--html] [--json] [--pretty] [--clist]
-                           [--cstructs CSTRUCTS] [--sync] [--debug] [--guids]
 
-options:
-  -h, --help            show this help message and exit
-  --LIVE LIVE           Directory to recursively process, looking for &lt;UserCid&gt;.dat, NTUSER hive, $Recycle.Bin, and
-                        ODL logs. This mode is primarily used with KAPE.
-  --PROFILE PROFILE     Profile folder to process. Default location: %APPDATALOCAL%\Microsoft\OneDrive
-  --SETTINGS_DAT SETTINGS_DAT
-                        &lt;UserCid&gt;.dat file to be parsed
-  --SYNC_ENGINE SYNC_ENGINE
-                        SyncEngineDatabase.db file to load.
-  --SAFE_DEL SAFE_DEL   SafeDelete.db file to load.
-  --LIST_SYNC LIST_SYNC
-                        Microsoft.ListSync.db file to load.
-  --FILE_USAGE_SYNC FILE_USAGE_SYNC
-                        Microsoft.FileUsageSync.db file to load.
-  --REG_HIVE REG_HIVE   If a registry hive is provided then the mount points of the SyncEngines will be resolved.
-  --RECYCLE_BIN RECYCLE_BIN
-                        $Recycle.Bin folder to load.
-  --LOGS [LOGS]         Directory to recursively process for ODL logs.
-  --output-dir OUTPUT_DIR
-                        Directory to save results to. Be sure to include the full path in double quotes.
-  --csv                 Save CSV formatted results.
-  --html                Save html formatted results.
-  --json                Save json formatted results. Use --pretty for a more human readable layout.
-  --pretty              When exporting to json, use a more human readable layout. Default is FALSE
-  --clist               List available cstructs. Defaults to 'cstructs' folder where program was executed. Use
-                        --cstructs for different cstruct folder.
-  --cstructs CSTRUCTS   The path where ODL cstructs are located. Defaults to 'cstructs' folder where program was
-                        executed.
-  --sync                If true, OneDriveExplorer will download the latest Cstrucs from
-                        https://github.com/Beercow/ODEFiles prior to running. Default is FALSE
-  --debug               Show debug information during processing.
-  --guids               OneDriveExplorer will generate 10 GUIDs and exit. Useful when creating new Cstructs. Default
-                        is FALSE
-</code></pre>
-<p id="399">There are several groups of command line options for OneDriveExplorer.</p>
-<h3 id="401">Source</h3>
-<ul id="403">
-<li id="403"><p id="403"><strong>--LIVE</strong>: Directory to recursively process, looking for <UserCid>.dat, NTUSER hive, $Recycle.Bin, and ODL logs. This mode is primarily used with KAPE.</p>
-</li>
-<li id="405"><p id="405"><strong>--PROFILE</strong>: Profile folder to process.</p>
-</li>
-<li id="407"><p id="407"><strong>--SETTINGS_DAT</strong>: Full path, including &lt;UserCid&gt;.dat, of &lt;UserCid&gt;.dat file to be parse</p>
-</li>
-<li id="409"><p id="409"><strong>--SYNC_ENGINE</strong>: Full path, including SyncEngineDatabase.db, of SyncEngineDatabase.db file to be parse</p>
-</li>
-<li id="411"><p id="411"><strong>--SAFE_DEL</strong>: Full path, including SafeDelete.db, of SafeDelete.db file to be parse</p>
-</li>
-<li id="413"><p id="413"><strong>--LIST_SYNC</strong>: Full path, including Microsoft.ListSync.db, of Microsoft.ListSync.db file to be parse</p>
-</li>
-<li id="415"><p id="415"><strong>--FILE_USAGE_SYNC</strong>: Full path, including Microsoft.FileUsageSync.db, of .db file to be parse</p>
-</li>
-<li id="417"><p id="417"><strong>--REG_HIVE</strong>: This switch will instruct OneDriveExplorer to use the registry hive supplied to resolve OneDrive mount points.</p>
-</li>
-<li id="419"><p id="419"><strong>--RECYCLE_BIN</strong>: This switch will instruct OneDriveExplorer to use the $Recycle.Bin supplied to look for deleted files. This switch can only be used when a registry hive is supplied.</p>
-</li>
-<li id="421"><p id="421"><strong>--LOGS</strong>: Directory to recursively process for ODL logs.</p>
-</li>
+html { background: #15171a; color: #e4e7eb; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.65; max-width: 1180px; margin: 0 auto; padding: 32px 40px 56px; overflow-wrap: break-word; }
+h1,h2,h3,h4,h5,h6 { font-family: inherit; line-height: 1.3; font-weight: 600; color: #f3f5f7; margin: 1.5em 0 .65em; }
+h1 { font-size: 29px; padding-bottom: 10px; border-bottom: 1px solid #505761; }
+body > h1:first-child { font-size: 36px; margin-top: 0; }
+h2 { font-size: 23px; } h3 { font-size: 18px; } h4 { font-size: 16px; } h5,h6 { font-size: 15px; }
+p, ul, ol, dl, blockquote { margin: 0 0 1em; }
+ul,ol { padding-left: 1.8em; } li { margin: .22em 0; } li > ul,li > ol { margin: .35em 0; }
+a { color: #8bc5ff; text-decoration: underline; } a:hover { color: #c5e2ff; } a:focus { outline: 2px solid #8bc5ff; }
+hr { border: 0; border-top: 1px solid #3b424b; margin: 2em 0; }
+.table-wrap { width: 100%; overflow-x: auto; margin: 1.2em 0 1.6em; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; font-size: 14px; line-height: 1.55; margin: 0; }
+th,td { border: 1px solid #414852; padding: 10px 14px; vertical-align: top; text-align: left; }
+th { background: #303b49; color: #f5f7fa; font-weight: 600; }
+tbody tr { background: #20242a; } tbody tr:nth-child(even) { background: #282d34; }
+tbody tr:hover { background: #333c48; }
+td:first-child { width: 35%; } table[id="8"] td:first-child { width: 120px; white-space: nowrap; } table[id="8"] td:nth-child(2) { width: 85px; }
+code,tt,pre { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: .93em; }
+code,tt { background: #303842; color: #d5e9ff; border: 1px solid #424c59; border-radius: 3px; padding: .08em .3em; white-space: normal; overflow-wrap: break-word; }
+pre { background: #20242a; color: #e4e7eb; border: 1px solid #414852; border-radius: 5px; padding: 14px 16px; margin: 1em 0 1.4em; line-height: 1.55; overflow-x: auto; white-space: pre; tab-size: 4; }
+pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; white-space: inherit; }
+.comment,.htmlComment,.xmlComment,.xmlDocComment { color: #a1c68d; }
+.string,.stringCSharpVerbatim,.htmlElementName,.xmlName { color: #efb391; }
+.keyword,.controlKeyword,.preprocessorKeyword,.htmlTagDelimiter,.htmlAttributeValue,.xmlAttributeValue { color: #b6baff; }
+.powershellOperator,.operator,.delimiter,.stringEscape { color: #c6ced8; }
+.type,.typeVariable,.className,.powershellType { color: #80d6ce; }
+.number,.powershellVariable,.htmlAttributeName,.xmlAttribute { color: #f0c18b; }
+img { max-width: 100%; height: auto; vertical-align: middle; margin: 5px 8px 5px 0; }
+blockquote { border-left: 4px solid #739ac3; padding: 10px 16px; background: #222831; color: #d5dde6; }
+details { margin: 1em 0; } summary { cursor: pointer; font-weight: 600; } details:not([open]) > :not(summary) { display: none; }
+@media (max-width: 700px) { body { padding: 18px; } h1 { font-size: 25px; } body > h1:first-child { font-size: 29px; } h2 { font-size: 21px; } th,td { padding: 8px; } }
+@media print { html,body { background: white; color: #111; } body { max-width: none; padding: 0; font-size: 11pt; } h1,h2,h3,h4,h5,h6 { color: #111; page-break-after: avoid; } a { color: #164e80; } th { background: #e2e8f0; color: #111; } tbody tr,tbody tr:nth-child(even) { background: white; } th,td { border-color: #aaa; } tr,img { page-break-inside: avoid; } thead { display: table-header-group; } pre,code,tt,blockquote { background: #f4f4f4; color: #111; border-color: #ccc; } pre span { color: #111 !important; } pre { white-space: pre-wrap; overflow-wrap: break-word; } .table-wrap { overflow: visible; } }
+</style>
+<script>
+  // Function to detect if the browser is Internet Explorer 11
+  function isIE11() {
+    var ua = window.navigator.userAgent;
+    var isIE = ua.indexOf('MSIE ') > -1 || ua.indexOf('Trident/') > -1;
+  
+    console.log('User Agent:', ua);
+    console.log('Is IE:', isIE);
+  
+    return isIE;
+  }
+
+  // Function to handle toggle behavior for details elements
+  function handleDetailsToggle(details) {
+    var summaryElement = details.querySelector('summary');
+    if (!summaryElement) {
+      console.error('Summary element not found inside details element:', details);
+      return;
+    }
+    
+    // Add click event listener to the summary element
+    summaryElement.addEventListener('click', function() {
+      // Toggle the 'open' attribute of the details element
+      if (details.getAttribute('open') !== 'open') {
+        details.setAttribute('open', 'open');
+      } else {
+        details.removeAttribute('open');
+      }
+      return false; // Prevent default behavior of summary click
+    });
+  }
+
+  // Check if the browser is Internet Explorer 11
+  var isIE = isIE11();
+
+  // If the browser is IE, wait for DOMContentLoaded event before executing
+  if (isIE) {
+    document.addEventListener('DOMContentLoaded', function() {
+      // Select all details elements and apply toggle handling to each
+      var detailsElements = document.querySelectorAll('details');
+      for (var i = 0; i < detailsElements.length; i++) {
+        handleDetailsToggle(detailsElements[i]);
+      }
+    });
+  } else {
+    console.log('Running in a modern browser'); // Log message if not IE
+  }
+</script>
+
+</head>
+<body class="markdown-body" style="">
+<h1 id="0">OneDriveExplorer User Manual</h1>
+<p id="2"><strong>Manual revision:</strong> Rev. 9<br/>
+<strong>Manual revision date:</strong> 2026-11-18<br/>
+<strong>Author / Maintainer:</strong> Brian Maloney</p>
+<h2 id="6">Revision history</h2>
+<div class="table-wrap"><table id="8">
+<thead>
+<tr>
+<th>Date</th>
+<th style="text-align: right;">Revision</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr id="10">
+<td>2022-11-08</td>
+<td style="text-align: right;">1</td>
+<td>Initial manual release</td>
+</tr>
+<tr id="11">
+<td>2022-12-07</td>
+<td style="text-align: right;">2</td>
+<td>Updated for v2022.12.08</td>
+</tr>
+<tr id="12">
+<td>2023-03-10</td>
+<td style="text-align: right;">3</td>
+<td>Updated for v2023.03.10</td>
+</tr>
+<tr id="13">
+<td>2023-05-05</td>
+<td style="text-align: right;">4</td>
+<td>Updated for v2023.05.05</td>
+</tr>
+<tr id="14">
+<td>2023-09-07</td>
+<td style="text-align: right;">5</td>
+<td>Updated for v2023.09.07</td>
+</tr>
+<tr id="15">
+<td>2023-12-13</td>
+<td style="text-align: right;">6</td>
+<td>Updated for v2023.12.13</td>
+</tr>
+<tr id="16">
+<td>2024-10-31</td>
+<td style="text-align: right;">7</td>
+<td>Updated for v2024.11.01</td>
+</tr>
+<tr id="17">
+<td>2025-05-13</td>
+<td style="text-align: right;">8</td>
+<td>Updated for v2025.05.13</td>
+</tr>
+<tr id="18">
+<td>2026-11-18</td>
+<td style="text-align: right;">9</td>
+<td>Rewritten for the current development build, including current SQLite support, FileUsageSync, thumbnails, project improvements, ODL/CStruct recovery, structured log filters, PandasTable theming, and the current CLI</td>
+</tr>
+</tbody>
+</table></div>
+<hr id="20"/>
+<h2 id="22">Table of contents</h2>
+<ol id="24">
+<li><a href="#introduction">Introduction</a></li>
+<li id="25"><a href="#supported-evidence">Supported evidence</a></li>
+<li id="26"><a href="#common-artifact-locations">Common artifact locations</a></li>
+<li id="27"><a href="#starting-onedriveexplorer">Starting OneDriveExplorer</a></li>
+<li id="28"><a href="#gui-overview">GUI overview</a></li>
+<li id="29"><a href="#main-menus">Main menus</a></li>
+<li id="30"><a href="#preferences">Preferences</a></li>
+<li id="31"><a href="#loading-evidence">Loading evidence</a></li>
+<li id="32"><a href="#using-the-onedrive-folders-view">Using the OneDrive Folders view</a></li>
+<li id="33"><a href="#search">Search</a></li>
+<li id="34"><a href="#file-and-folder-details">File and folder details</a></li>
+<li id="35"><a href="#onedrive-odl-logs">OneDrive ODL logs</a></li>
+<li id="36"><a href="#filtering-odl-log-tabs">Filtering ODL log tabs</a></li>
+<li id="37"><a href="#odl-cstruct-parsing-and-recovery">ODL CStruct parsing and recovery</a></li>
+<li id="38"><a href="#fileusagesync-data-views">FileUsageSync data views</a></li>
+<li id="39"><a href="#thumbnail-data">Thumbnail data</a></li>
+<li id="40"><a href="#projects">Projects</a></li>
+<li id="41"><a href="#messages-and-diagnostics">Messages and diagnostics</a></li>
+<li id="42"><a href="#cstruct-browser">CStruct browser</a></li>
+<li id="43"><a href="#themes-and-fonts">Themes and fonts</a></li>
+<li id="44"><a href="#exporting-data">Exporting data</a></li>
+<li id="45"><a href="#command-line-usage">Command-line usage</a></li>
+<li id="46"><a href="#forensic-use-notes">Forensic-use notes</a></li>
+<li id="47"><a href="#troubleshooting">Troubleshooting</a></li>
+<li id="48"><a href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
+<li id="49"><a href="#credits">Credits</a></li>
+</ol>
+<hr id="51"/>
+<h1 id="introduction">Introduction</h1>
+<p id="55">OneDriveExplorer is a digital-forensics tool for reconstructing and examining Microsoft OneDrive data from local client artifacts. It is available as both a Windows GUI and a command-line application.</p>
+<p id="57">The application can combine information from legacy &lt;UserCid&gt;.dat files, current OneDrive SQLite databases, OneDrive ODL diagnostic logs, registry data, $Recycle.Bin, FileUsageSync data, thumbnail databases, and other OneDrive client artifacts. The GUI presents this information in an Explorer-style interface with search, correlation, filtering, project persistence, and additional activity-oriented views.</p>
+<p id="59">OneDriveExplorer is designed for forensic examination. It does not require the original OneDrive account to be online in order to examine local artifacts.</p>
+<p id="61"><img alt="" src="./Images/OneDriveExplorer_Interface.png"/></p>
+<h2 id="63">Major capabilities</h2>
+<p id="65">OneDriveExplorer can:</p>
+<ul id="67">
+<li>reconstruct OneDrive folder/file structures from legacy DAT and current SQLite artifacts;</li>
+<li id="68">parse Personal and Business profiles;</li>
+<li id="69">correlate mount-point information from <code>NTUSER.DAT</code>;</li>
+<li id="70">correlate deleted items from <code>$Recycle.Bin</code>;</li>
+<li id="71">parse OneDrive ODL logs (<code>.odl</code>, <code>.odlgz</code>, <code>.odlsent</code>, and <code>.aodl</code>);</li>
+<li id="72">deobfuscate supported ODL content when OneDrive map/keystore material is available;</li>
+<li id="73">decode ODL parameters with CStruct definitions;</li>
+<li id="74">preserve fields recovered before an ODL CStruct EOF condition;</li>
+<li id="75">identify successful CStruct parses that leave unparsed data;</li>
+<li id="76">expose unparsed bytes in a formatted <code>RAW_REMAINDER_HEX</code> view;</li>
+<li id="77">parse ListSync, Files On-Demand, FileUsageSync, and thumbnail databases;</li>
+<li id="78">show FileUsageSync-derived Email, Meeting, Events, Chat, Notes, and SharePoint views;</li>
+<li id="79">search across OneDrive data, FileUsageSync data, and thumbnail metadata;</li>
+<li id="80">correlate auxiliary search results back to the native OneDrive item when possible;</li>
+<li id="81">save and reopen projects without reparsing the original source artifacts;</li>
+<li id="82">export data to CSV, JSON, HTML, PNG, and PDF where supported by the active view;</li>
+<li id="83">apply theme-aware fonts and <code>ttkthemes</code> skins throughout the GUI, including PandasTable-based ODL log tabs.</li>
 </ul>
-<h3 id="423">Output</h3>
-<ul id="425">
-<li id="425"><p id="425"><strong>--csv</strong>: Directory to save CSV formatted results to. Be sure to include the full path in double quotes.</p>
-</li>
-<li id="427"><p id="427"><strong>--csvf</strong>: File name to save CSV formatted results to. When present, overrides default name</p>
-</li>
-<li id="429"><p id="429"><strong>--html</strong>: Directory to save html formatted results to. Be sure to include the full path in double quotes.</p>
-</li>
-<li id="431"><p id="431"><strong>--json</strong>: Directory to save json representation to. Use --pretty for a more human readable layout.</p>
-</li>
-<li id="433"><p id="433"><strong>--pretty</strong>: When exporting to json, use a more human readable layout. Default is FALSE</p>
-</li>
-</ul>
-<h3 id="435">Other</h3>
-<ul id="437">
-<li id="437"><p id="437"><strong>--clist</strong>: List available cstructs. Also used to check for errors in cstruct files.</p>
-</li>
-<li id="439"><p id="439"><strong>--cstructs</strong>: The path where ODL cstructs are located. Defaults to 'cstructs' folder where program was executed.</p>
-</li>
-<li id="441"><p id="441"><strong>--sync</strong>: Downloads the latest Cstructs from <a href="https://github.com/Beercow/ODEFiles">https://github.com/Beercow/ODEFiles</a></p>
-</li>
-<li id="443"><p id="443"><strong>--debug</strong>: Show debug information during processing.</p>
-</li>
-<li id="445"><p id="445"><strong>--guids</strong>: Generates 10 random GUIDs for use with cstruct files.</p>
-</li>
-</ul>
-<h3 id="447">Usage</h3>
-<p id="448">To use OneDriveExplorer, simply provide the profile path to the <code>--PROFILE</code> argument</p>
-<div id="450" class="lang-bash editor-colors"><div class="text"><pre>
-OneDriveExplorer.py --PROFILE %APPDATALOCAL%\Microsoft\OneDrive
+<hr id="85"/>
+<h1 id="supported-evidence">Supported evidence</h1>
+<p id="89">The current build supports the following major artifacts.</p>
+<div class="table-wrap"><table id="91">
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Typical use in OneDriveExplorer</th>
+</tr>
+</thead>
+<tbody>
+<tr id="93">
+<td><code>&lt;UserCid&gt;.dat</code> / <code>&lt;UserCid&gt;.dat.previous</code></td>
+<td>Legacy OneDrive metadata and folder reconstruction</td>
+</tr>
+<tr id="94">
+<td><code>SyncEngineDatabase.db</code></td>
+<td>Current OneDrive sync metadata</td>
+</tr>
+<tr id="95">
+<td><code>SafeDelete.db</code></td>
+<td>OneDrive deletion metadata</td>
+</tr>
+<tr id="96">
+<td><code>Microsoft.ListSync.db</code></td>
+<td>SharePoint/ListSync metadata</td>
+</tr>
+<tr id="97">
+<td><code>Microsoft.FilesOnDemand.db</code></td>
+<td>Files On-Demand metadata</td>
+</tr>
+<tr id="98">
+<td><code>Microsoft.FileUsageSync.db</code></td>
+<td>Recent/file-usage and sharing/activity data</td>
+</tr>
+<tr id="99">
+<td><code>Microsoft.ListSync.Thumbnails.db</code></td>
+<td>Thumbnail metadata and embedded thumbnail images</td>
+</tr>
+<tr id="100">
+<td><code>NTUSER.DAT</code></td>
+<td>OneDrive mount-point and account correlation</td>
+</tr>
+<tr id="101">
+<td><code>$Recycle.Bin</code></td>
+<td>Deleted-file/folder correlation</td>
+</tr>
+<tr id="102">
+<td><code>.odl</code>, <code>.odlgz</code>, <code>.odlsent</code>, <code>.aodl</code></td>
+<td>OneDrive diagnostic logs</td>
+</tr>
+<tr id="103">
+<td><code>ObfuscationStringMap.txt</code></td>
+<td>ODL deobfuscation support when available</td>
+</tr>
+<tr id="104">
+<td><code>general.keystore</code></td>
+<td>ODL deobfuscation support when available</td>
+</tr>
+<tr id="105">
+<td><code>vault.keystore</code></td>
+<td>Additional OneDrive/Vault ODL deobfuscation support when available</td>
+</tr>
+</tbody>
+</table></div>
+<p id="107">The exact databases present depend on the OneDrive version, account type, enabled features, and operating-system state. Not every profile will contain every artifact.</p>
+<p id="109"><img alt="" src="./Images/profile.png"/></p>
+<hr id="111"/>
+<h1 id="common-artifact-locations">Common artifact locations</h1>
+<h2 id="115">Windows</h2>
+<p id="117">Common OneDrive settings folders include:</p>
+<div class="lang-text editor-colors" id="119"><div class="text"><pre>
+%LOCALAPPDATA%\Microsoft\OneDrive\settings\Personal
+%LOCALAPPDATA%\Microsoft\OneDrive\settings\Business1
+...
+%LOCALAPPDATA%\Microsoft\OneDrive\settings\Business9
 </pre></div>
 </div>
-<p id="454">Depending on the options, OneDriveExplorer can produce JSON, CSV, or HTML files of the parsed data. The <code>--pretty</code> option can be used to output the JSON into a more human readable layout.</p>
-<p id="456">A user registry hive can be supplied with the <code>--REG_HIVE</code> argument. This will resolve some of the mount points associated with OneDrive. Along with the registry hive, $Recycle.Bin can be added with the <code>--RECYCLE_BIN</code> option to look for deleted files.</p>
-<h1 id="458">Version changes</h1>
-<h2 id="459">v2025.05.13</h2>
-<h3 id="460">Added</h3>
-<h4 id="461">GUI</h4>
+<p id="126">Common OneDrive log folders include:</p>
+<div class="lang-text editor-colors" id="128"><div class="text"><pre>
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Personal
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Business1
+...
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Business9
+</pre></div>
+</div>
+<p id="135">ListSync-related databases are generally found beneath OneDrive/ListSync directories under the user's local application data. The precise path can vary by OneDrive version and account.</p>
+<p id="137">Other useful sources include:</p>
+<div class="lang-text editor-colors" id="139"><div class="text"><pre>
+%USERPROFILE%\NTUSER.DAT
+%SystemDrive%\$Recycle.Bin
+</pre></div>
+</div>
+<h2 id="144">macOS acquisition sources</h2>
+<p id="146">OneDrive artifacts may also be acquired from macOS locations such as:</p>
+<div class="lang-text editor-colors" id="148"><div class="text"><pre>
+/Users/&lt;username&gt;/Library/Application Support/OneDrive
+/Users/&lt;username&gt;/Library/Logs/OneDrive
+</pre></div>
+</div>
+<p id="153">OneDriveExplorer itself is Windows-focused and portions of the GUI use Windows-specific APIs. macOS paths above are acquisition locations, not a statement that the GUI runs natively on macOS.</p>
+<hr id="155"/>
+<h1 id="starting-onedriveexplorer">Starting OneDriveExplorer</h1>
+<h2 id="159">Prebuilt executable</h2>
+<p id="161">For most users, the prebuilt Windows executable from the OneDriveExplorer GitHub Releases page is the easiest way to run the application.</p>
+<h2 id="163">Running from source</h2>
+<p id="165">From a source checkout:</p>
+<div class="lang-powershell editor-colors" id="167"><div class="powershell"><pre>
+git clone https:<span class="powershellOperator">/</span><span class="powershellOperator">/</span>github.com<span class="powershellOperator">/</span>Beercow<span class="powershellOperator">/</span>OneDriveExplorer.git
+cd OneDriveExplorer\OneDriveExplorer
+python <span class="powershellOperator">-</span>m pip install <span class="powershellOperator">-</span>r requirements.txt
+python OneDriveExplorer_GUI.py
+</pre></div>
+</div>
+<p id="174">To display command-line options:</p>
+<div class="lang-powershell editor-colors" id="176"><div class="powershell"><pre>
+python OneDriveExplorer.py <span class="powershellOperator">-</span>h
+</pre></div>
+</div>
+<p id="180">Some packages, including <code>pytsk3</code> and <code>quickxorhash</code>, may require build tooling when installed from source.</p>
+<h2 id="182">Settings file</h2>
+<p id="184">GUI preferences are stored in <code>ode.settings</code>. Existing settings are merged with new defaults when new preference fields are introduced.</p>
+<p id="186">If the settings file becomes invalid or you intentionally want to reset the GUI to defaults, close OneDriveExplorer and remove or rename <code>ode.settings</code>. A new file will be created on the next launch.</p>
+<p id="188">The current defaults include:</p>
+<ul id="190">
+<li><code>vista</code> theme;</li>
+<li id="191">automatic JSON/CSV/HTML saving disabled;</li>
+<li id="192">ODL parsing disabled;</li>
+<li id="193">ODL correlation disabled;</li>
+<li id="194">ODL automatic saving disabled;</li>
+<li id="195">ODL workers set to Auto;</li>
+<li id="196">ODL parallel mode set to Auto;</li>
+<li id="197">legacy DAT parser disabled;</li>
+<li id="198">Date Created, Date Accessed, Date Modified, and Size columns enabled.</li>
+</ul>
+<hr id="200"/>
+<h1 id="gui-overview">GUI overview</h1>
+<p id="204">After OneDriveExplorer starts, the main OneDrive data view is displayed.</p>
+<p id="206"><img alt="" src="./Images/startup.png"/></p>
+<h2 id="208">Data-view selector</h2>
+<p id="210">A vertical selector is displayed on the left side of the main window. Depending on loaded data, it can enable the following views:</p>
+<ul id="212">
+<li><strong>OneDrive</strong></li>
+<li id="213"><strong>Email</strong></li>
+<li id="214"><strong>Meeting</strong></li>
+<li id="215"><strong>Events</strong></li>
+<li id="216"><strong>Chat</strong></li>
+<li id="217"><strong>Notes</strong></li>
+<li id="218"><strong>SharePoint</strong></li>
+</ul>
+<p id="220">Views are enabled only when supporting data is available. The activity-oriented views are primarily populated from FileUsageSync/ListSync-related data.</p>
+<h2 id="222">OneDrive Folders tab</h2>
+<p id="224">The <code>OneDrive Folders</code> tab is the main Explorer-style forensic view. It contains the OneDrive folder hierarchy, file/folder contents, details, and related ODL information.</p>
+<h3 id="226">Navigation pane</h3>
+<p id="228">The navigation pane displays loaded OneDrive data sources and their reconstructed folder hierarchies. Expand folders with the disclosure arrow or by double-clicking where appropriate.</p>
+<p id="230">A right-click context menu is available for loaded tree items.</p>
+<h3 id="232">File/folder pane</h3>
+<p id="234">The middle file/folder pane shows the children of the selected folder. It can include status icons and optional columns such as:</p>
+<ul id="236">
+<li>Date created</li>
+<li id="237">Date accessed</li>
+<li id="238">Date modified</li>
+<li id="239">Size</li>
+</ul>
+<p id="241">The availability and meaning of timestamps depend on the OneDrive artifact/version that supplied the record.</p>
+<h3 id="243">Details pane</h3>
+<p id="245">The Details area presents information for the selected file or folder. Additional tabs appear only when corresponding metadata exists.</p>
+<h3 id="247">Log Entries pane</h3>
+<p id="249">When ODL parsing and ODL correlation are enabled, selecting a file/folder can populate related ODL records in the <code>Log Entries</code> area.</p>
+<p id="251">Correlation is intended to surface useful related records; it should not be interpreted as proof that every log entry associated with an item has been identified.</p>
+<h3 id="253">Status bar</h3>
+<p id="255">The bottom status bar shows progress/status information and the current application message count.</p>
+<p id="257">The message indicator can change appearance when warnings or errors are present. Double-click the message count to open the Messages window.</p>
+<p id="259"><img alt="" src="./Images/status.png"/></p>
+<h1 id="main-menus">Main menus</h1>
+<h2 id="263">File menu</h2>
+<p id="265">The File menu provides evidence-loading, project, export, and exit actions.</p>
+<p id="267"><img alt="" src="./Images/file_menu.png"/></p>
+<h3 id="269">Live system</h3>
+<p id="271"><code>Live system</code> scans the selected/current live-system context for OneDrive artifacts such as DAT/SQLite metadata, <code>NTUSER.DAT</code>, <code>$Recycle.Bin</code>, and ODL logs when ODL parsing is enabled.</p>
+<p id="273">The GUI disables this option when OneDriveExplorer is not running with administrative rights.</p>
+<h3 id="275">OneDrive metadata</h3>
+<p id="277">The <code>OneDrive metadata</code> submenu contains:</p>
+<ul id="279">
+<li><strong>Profile</strong> — load a OneDrive profile as a unit;</li>
+<li id="280"><strong>Load Individual Files</strong> — select individual supported artifacts;</li>
+<li id="281"><strong>Import Saved Data</strong> — import saved JSON or CSV results;</li>
+<li id="282"><strong>Unload all files</strong> — remove loaded OneDrive metadata from the current session.</li>
+</ul>
+<h3 id="284">OneDrive logs</h3>
+<p id="286">The <code>OneDrive logs</code> submenu contains:</p>
+<ul id="288">
+<li><strong>Load ODL logs</strong></li>
+<li id="289"><strong>Import CSV</strong></li>
+<li id="290"><strong>Unload all ODL logs</strong></li>
+</ul>
+<p id="292">This menu is enabled only when <strong>Enable ODL log parsing</strong> is enabled in Preferences.</p>
+<h3 id="294">Project</h3>
+<p id="296">The <code>Project</code> submenu contains:</p>
+<ul id="298">
+<li><strong>Load</strong></li>
+<li id="299"><strong>Save</strong></li>
+<li id="300"><strong>SaveAs</strong></li>
+<li id="301"><strong>Unload</strong></li>
+</ul>
+<p id="303">Projects are discussed later in this manual.</p>
+<h3 id="305">Export 'OneDrive Folders'</h3>
+<p id="307">The active OneDrive Folders tree can be exported as:</p>
+<ul id="309">
+<li>PNG</li>
+<li id="310">PDF</li>
+</ul>
+<p id="312">This is useful for reports and documentation when a visual representation of the reconstructed hierarchy is needed.</p>
+<h3 id="314">Exit</h3>
+<p id="316">Closes OneDriveExplorer through the normal quit workflow.</p>
+<h2 id="318">Options menu</h2>
+<p id="320"><img alt="" src="./Images/options_menu.png"/></p>
+<h3 id="322">Font</h3>
+<p id="324">Opens the Tk font chooser. Font changes are applied live to relevant GUI areas, including details, log views, and other supported widgets.</p>
+<h3 id="326">Skins</h3>
+<p id="328">Displays available <code>ttkthemes</code> skins. Changing skins updates ttk controls and the custom PandasTable color bridge used by ODL log tabs.</p>
+<h3 id="330">Sync with Github</h3>
+<p id="332">Downloads the latest OneDriveExplorer CStruct definitions from the ODEFiles repository.</p>
+<h3 id="334">Preferences</h3>
+<p id="336">Opens application preferences, including automatic output, ODL parsing/correlation, ODL performance settings, and legacy parser behavior.</p>
+<h2 id="338">View menu</h2>
+<p id="340"><img alt="" src="./Images/view.png"/></p>
+<h3 id="342">Messages</h3>
+<p id="344">Opens the Messages dialog, which contains parsing/application messages and export/clear controls.</p>
+<h3 id="346">CStructs</h3>
+<p id="348">Opens the CStruct browser for reviewing loaded ODL CStruct definitions.</p>
+<h2 id="350">Help menu</h2>
+<p id="352">The Help menu contains:</p>
+<ul id="354">
+<li><strong>Quick help</strong></li>
+<li id="355"><strong>About</strong></li>
+</ul>
+<p id="357">Quick help provides short usage reminders and a link to the full manual. About displays the application version and project information.</p>
+<hr id="359"/>
+<h1 id="preferences">Preferences</h1>
+<p id="363">Open <strong>Options &gt; Preferences</strong>.</p>
+<p id="365"><img alt="" src="./Images/preferences.png"/></p>
+<h2 id="367">&lt;UserCid&gt;.dat/SQLite output</h2>
+<h3 id="369">Auto Save to JSON</h3>
+<p id="371">Automatically writes parsed OneDrive metadata to JSON.</p>
+<h3 id="373">--pretty</h3>
+<p id="375">When JSON automatic saving is enabled, formats JSON for easier human reading. The option is disabled when automatic JSON saving is off.</p>
+<h3 id="377">Auto Save to CSV</h3>
+<p id="379">Automatically writes parsed results to CSV.</p>
+<h3 id="381">Auto Save to HTML</h3>
+<p id="383">Automatically writes parsed results to HTML.</p>
+<h2 id="385">ODL settings</h2>
+<h3 id="387">Enable ODL log parsing</h3>
+<p id="389">Enables the OneDrive logs menu and ODL parsing during workflows that include logs.</p>
+<p id="391">Disabling ODL parsing also disables dependent ODL options.</p>
+<h3 id="393">Enable ODL log correlation</h3>
+<p id="395">Enables correlation between selected OneDrive files/folders and loaded ODL records. When disabled, correlated log widgets are removed from the file/folder detail workflow.</p>
+<h3 id="397">Auto Save ODL</h3>
+<p id="399">Automatically saves parsed ODL data according to the configured output path/workflow.</p>
+<h3 id="401">Workers</h3>
+<p id="403">Controls the number of ODL worker processes.</p>
+<ul id="405">
+<li><strong>Auto</strong> — OneDriveExplorer selects a worker count based on CPU, memory, and discovered ODL workload.</li>
+<li id="406"><strong>1–12</strong> — explicitly sets the worker count.</li>
+</ul>
+<p id="408">For most examinations, <code>Auto</code> is recommended unless you are diagnosing performance or resource use.</p>
+<h3 id="410">Parallel</h3>
+<p id="412">Controls ODL process parallelism.</p>
+<ul id="414">
+<li><strong>Auto</strong> — automatically chooses whether to use parallel processing;</li>
+<li id="415"><strong>On</strong> — request process-parallel ODL parsing;</li>
+<li id="416"><strong>Off</strong> — force the single-process reference path.</li>
+</ul>
+<p id="418"><code>Off</code> can be useful when troubleshooting a parsing discrepancy or comparing behavior against the reference path.</p>
+<h2 id="420">Auto Save Path</h2>
+<p id="422">Sets the default directory for automatic output.</p>
+<h2 id="424">Disable loading user hive dialog</h2>
+<p id="426">Suppresses the normal profile-loading prompt for a user registry hive.</p>
+<p id="428">Use this when you intentionally do not want registry-based mount-point correlation or when the hive is not available.</p>
+<h2 id="430">Enable legacy <code>&lt;UserCid&gt;.dat</code> parser</h2>
+<p id="432">Enables the legacy DAT parser for older OneDrive metadata formats when required.</p>
+<hr id="434"/>
+<h1 id="loading-evidence">Loading evidence</h1>
+<p id="438">OneDriveExplorer supports multiple loading workflows. Choose the workflow that best matches how the evidence was acquired.</p>
+<h2 id="440">Live system</h2>
+<p id="442">Use <strong>File &gt; Live system</strong> to examine a live system. Administrative rights are required for the GUI option to be enabled.</p>
+<p id="444">Live-system processing can locate and process OneDrive metadata, registry data, recycle-bin artifacts, and ODL logs depending on configuration.</p>
+<p id="446"><img alt="" src="./Images/live.png"/></p>
+<h2 id="448">Load a complete OneDrive profile</h2>
+<p id="450">Use <strong>File &gt; OneDrive metadata &gt; Profile</strong> or press <strong>Ctrl+O</strong>.</p>
+<p id="452">A typical OneDrive root is:</p>
+<div class="lang-text editor-colors" id="454"><div class="text"><pre>
+%LOCALAPPDATA%\Microsoft\OneDrive
+</pre></div>
+</div>
+<p id="458">The profile workflow discovers supported Personal/Business artifacts beneath the selected profile root and processes them through the shared OneDrive parsing workflow.</p>
+<p id="460">When appropriate, OneDriveExplorer can prompt for:</p>
 <ul id="462">
-<li id="462">Ability to add, parse, and individual files</li>
-<li id="463">Data Views
-<ul id="464">
-<li id="464">OneDrive</li>
-<li id="465">Email</li>
-<li id="466">Meeting</li>
-<li id="467">Events</li>
-<li id="468">Teams Chat</li>
-<li id="469">Notes</li>
-<li id="470">SharePoint</li>
+<li><code>NTUSER.DAT</code></li>
+<li id="463"><code>$Recycle.Bin</code></li>
 </ul>
-</li>
+<p id="465">The user-hive prompt can be disabled in Preferences.</p>
+<p id="467"><img alt="" src="./Images/profile1.png"/>
+<img alt="" src="./Images/userhive.png"/>
+<img alt="" src="./Images/recbin.png"/></p>
+<h2 id="471">Load individual files</h2>
+<p id="473">Use <strong>File &gt; OneDrive metadata &gt; Load Individual Files</strong>.</p>
+<p id="475">The dialog can select the following inputs:</p>
+<ul id="477">
+<li><code>&lt;UserCid&gt;.dat</code> or <code>&lt;UserCid&gt;.dat.previous</code></li>
+<li id="478"><code>SyncEngineDatabase.db</code></li>
+<li id="479"><code>SafeDelete.db</code></li>
+<li id="480"><code>NTUSER.DAT</code></li>
+<li id="481"><code>$Recycle.Bin</code></li>
+<li id="482"><code>Microsoft.ListSync.db</code></li>
+<li id="483"><code>Microsoft.FilesOnDemand.db</code></li>
+<li id="484"><code>Microsoft.FileUsageSync.db</code></li>
+<li id="485"><code>Microsoft.ListSync.Thumbnails.db</code></li>
 </ul>
-<h4 id="471">GUI/commandline</h4>
-<ul id="472">
-<li id="472">Microsoft.FileUsageSync.db (recent_files_formatted_spo)</li>
-<li id="473">Profile option (no need to input individual files)</li>
-<li id="474">Unmanaged exception handling</li>
+<p id="487">Some controls depend on other selections. For example, <code>$Recycle.Bin</code> correlation requires <code>NTUSER.DAT</code>, and <code>SafeDelete.db</code> is associated with SyncEngine data.</p>
+<p id="489"><img alt="" src="./Images/loose.png"/></p>
+<h2 id="491">Import saved data</h2>
+<p id="493">Use <strong>File &gt; OneDrive metadata &gt; Import Saved Data</strong>.</p>
+<h3 id="495">Import JSON</h3>
+<p id="497">Loads a JSON export previously created by OneDriveExplorer.</p>
+<h3 id="499">Import CSV</h3>
+<p id="501">The CSV importer supports multiple related exports in one operation, including:</p>
+<ul id="503">
+<li><code>_OneDrive.csv</code></li>
+<li id="504"><code>_OneDrive_list_sync.csv</code></li>
+<li id="505"><code>_OneDrive_fod.csv</code></li>
+<li id="506"><code>_FileUsageSync.csv</code></li>
+<li id="507"><code>_thumbnails.csv</code></li>
 </ul>
-<h4 id="475">commandline</h4>
-<ul id="476">
-<li id="476">command line options have changed (see -h)</li>
+<p id="509"><img alt="" src="./Images/import_csv.png"/></p>
+<h2 id="511">Load ODL logs</h2>
+<p id="513">Enable ODL parsing in Preferences, then use <strong>File &gt; OneDrive logs &gt; Load ODL logs</strong>.</p>
+<p id="515">Common ODL locations are:</p>
+<div class="lang-text editor-colors" id="517"><div class="text"><pre>
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Personal
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Business1
+</pre></div>
+</div>
+<p id="522">OneDriveExplorer recognizes supported log extensions including:</p>
+<div class="lang-text editor-colors" id="524"><div class="text"><pre>
+.odl
+.odlgz
+.odlsent
+.aodl
+</pre></div>
+</div>
+<p id="531">When deobfuscation resources such as <code>ObfuscationStringMap.txt</code>, <code>general.keystore</code>, or <code>vault.keystore</code> are present and supported, the parser uses them to improve decoded log content.</p>
+<h2 id="533">Import ODL CSV</h2>
+<p id="535">Use <strong>File &gt; OneDrive logs &gt; Import CSV</strong> to reopen previously saved ODL CSV results in Log tabs.</p>
+<h2 id="537">Unload data</h2>
+<p id="539">Use:</p>
+<ul id="541">
+<li><strong>OneDrive metadata &gt; Unload all files</strong> to remove loaded OneDrive metadata;</li>
+<li id="542"><strong>OneDrive logs &gt; Unload all ODL logs</strong> to remove log datasets;</li>
+<li id="543"><strong>Project &gt; Unload</strong> to unload the current project/session data managed by the project workflow.</li>
 </ul>
-<h3 id="477">Fixed</h3>
-<h4 id="478">GUI</h4>
-<ul id="479">
-<li id="479">Search not working properly</li>
+<p id="545">Individual top-level OneDrive structures can also be removed from the tree context menu.</p>
+<hr id="547"/>
+<h1 id="using-the-onedrive-folders-view">Using the OneDrive Folders view</h1>
+<h2 id="551">File/folder status indicators</h2>
+<p id="553">OneDriveExplorer uses status overlays/icons to help distinguish synchronization and availability state recovered from the source artifacts. Depending on the OneDrive version and record type, the view can represent states associated with:</p>
+<ul id="555">
+<li>available/local content;</li>
+<li id="556">always available / available offline;</li>
+<li id="557">online-only content;</li>
+<li id="558">excluded content;</li>
+<li id="559">synchronized content;</li>
+<li id="560">not-synced or not-linked artifacts;</li>
+<li id="561">shared items;</li>
+<li id="562">locked/read-only permission conditions;</li>
+<li id="563">recycle-bin/deleted state;</li>
+<li id="564">folder-color metadata.</li>
 </ul>
-<p id="481">Code clean up<br />
-ODL parsing speed improvement<br />
-Bug fixes</p>
-<h2 id="484">v2025.02.14</h2>
-<h3 id="485">Added</h3>
-<h4 id="486">GUI</h4>
-<ul id="487">
-<li id="487">Indicates between OneDrive Personal/Business</li>
+<p id="566">Some visual states are inferred from combinations of fields such as <code>fileStatus</code>, <code>folderStatus</code>, hydration type, <code>lastKnownPinState</code>, pin state, sharing metadata, and permissions. The exact icon set available for a record therefore depends on the source artifact and OneDrive version.</p>
+<p id="568"><img alt="" src="./Images/blog2.png"/></p>
+<h2 id="570">Selecting folders and files</h2>
+<p id="572">The OneDrive Folders view behaves similarly to Windows Explorer:</p>
+<ul id="574">
+<li>select a folder in the navigation pane to populate the file/folder pane;</li>
+<li id="575">expand folders with the disclosure arrow;</li>
+<li id="576">double-click supported rows to navigate to the corresponding location;</li>
+<li id="577">select a file/folder to populate details and, when enabled, related ODL information.</li>
 </ul>
-<h4 id="488">GUI/commandline</h4>
-<ul id="489">
-<li id="489">Offline mode data (OCR, SharedWith)</li>
-</ul>
-<h4 id="490">commandline</h4>
-<ul id="491">
-<li id="491">--output-dir use to change the output directory</li>
-<li id="492">--csv, --html, --json are now output types, no need to add a save path</li>
-<li id="493">--csvf has been removed</li>
-</ul>
-<h3 id="494">Fixed</h3>
-<h4 id="495">GUI</h4>
-<ul id="496">
-<li id="496">Metadata tabs not populating rare</li>
-</ul>
-<h2 id="497">v2024.11.20</h2>
-<h3 id="498">Fixed</h3>
-<h4 id="499">GUI</h4>
-<ul id="500">
-<li id="500">please wait does not stay on top all of the time</li>
-<li id="501">Long searches lock up gui</li>
-<li id="502">Remove OneDrive Folder lock up gui</li>
-<li id="503">Unload all files lock up gui</li>
-<li id="504">Log crash issue</li>
-</ul>
-<h4 id="505">GUI/commandline</h4>
-<ul id="506">
-<li id="506">Improved log naming</li>
-<li id="507">Minor fixes</li>
-</ul>
-<h2 id="508">v2024.11.12</h2>
-<h3 id="509">Added</h3>
-<h4 id="510">GUI</h4>
-<ul id="511">
-<li id="511">Colored folders to sync/link</li>
-</ul>
-<h4 id="512">GUI/commandline</h4>
-<ul id="513">
-<li id="513">Better handling of v3 logs</li>
-<li id="514">Profile, Key_Type, Log_Type, Context_Data to log files</li>
-</ul>
-<h3 id="515">Fixed</h3>
-<h4 id="516">GUI</h4>
-<ul id="517">
-<li id="517">Missing image</li>
-</ul>
-<h4 id="518">commandline</h4>
-<ul id="519">
-<li id="519">No indication of parsing SQLite</li>
-<li id="520">No indication of file save</li>
-</ul>
-<h4 id="521">GUI/commandline</h4>
-<ul id="522">
-<li id="522">Error with folder schema</li>
-</ul>
-<h2 id="523">v2024.11.01</h2>
-<h3 id="524">Added</h3>
-<h4 id="525">GUI</h4>
-<ul id="526">
-<li id="526">Updated quick help</li>
-<li id="527">Update preference page</li>
-<li id="528">Project can only load at start</li>
-</ul>
-<h4 id="529">GUI/cmmandline</h4>
-<ul id="530">
-<li id="530">Folder colors</li>
-<li id="531">Profile and Log Type added to logs</li>
-</ul>
-<h3 id="532">Fixed</h3>
-<h4 id="533">GUI</h4>
-<ul id="534">
-<li id="534">Quit window dissapear on drag</li>
-<li id="535">Fix TypeError: can only concatenate str (not &quot;float&quot;) to str in import csv</li>
-<li id="536">Fix import csv indicator (missing building folder structure)</li>
-</ul>
-<h4 id="537">commandline</h4>
-<ul id="538">
-<li id="538">not reading registry</li>
-</ul>
-<h4 id="539">GUI/commandline</h4>
-<ul id="540">
-<li id="540">dtypes pulling from wrong dataframe</li>
-</ul>
-<h2 id="541">v2024.10.16</h2>
-<h3 id="542">Added</h3>
-<h4 id="543">GUI</h4>
-<ul id="544">
-<li id="544">Sortable columns in the file manager</li>
-<li id="545">Double click in search on file to file location</li>
-<li id="546">Disable/enable log correlation</li>
-<li id="547">Select columns in file pane</li>
-<li id="548">folderStatus 12</li>
-<li id="549">availability type based on hydration data</li>
-<li id="550">availability type based on lastKnownPinState (v32)</li>
-</ul>
-<h4 id="551">GUI/commandline</h4>
-<ul id="552">
-<li id="552">Folder sharedItem (dat file bitmask)</li>
-<li id="553">diskLastAccessTime (v30)</li>
-<li id="554">diskCreationTime (v32)</li>
-</ul>
-<h3 id="555">Fixed</h3>
-<h4 id="556">GUI/commandline</h4>
-<ul id="557">
-<li id="557">Some database versions were not parsing</li>
-</ul>
-<h2 id="558">v2024.09.20</h2>
-<h3 id="559">Added</h3>
-<h4 id="560">GUI/commandline</h4>
-<ul id="561">
-<li id="561">od_ClientFolder_Records sharedItem</li>
-<li id="562">ODL v1 logs</li>
-</ul>
-<h3 id="563">Fixed</h3>
-<h4 id="564">GUI/commandline</h4>
-<ul id="565">
-<li id="565">recycle bin hash logic</li>
-<li id="566">Fixed logs corrolating off of parentResourceID</li>
-<li id="567">Fixed CSV import not dropping deleted from df</li>
-</ul>
-<h2 id="568">v2024.07.24</h2>
-<h3 id="569">Fixed</h3>
-<h4 id="570">GUI/commandline</h4>
-<ul id="571">
-<li id="571">Fixed dtypes in syncEngineDatabase.db</li>
-<li id="572">graphMetadata would cause crash in certain scenarios</li>
-</ul>
-<h2 id="573">v2024.07.19</h2>
-<h3 id="574">Added</h3>
-<h4 id="575">GUI/commandline</h4>
-<ul id="576">
-<li id="576">hydration data updates</li>
-<li id="577">shortcutVolumID and shortcutItemIndex added</li>
-</ul>
-<h3 id="578">Fixed</h3>
-<h4 id="579">GUI/commandline</h4>
-<ul id="580">
-<li id="580">Fixed deobfuscation of older ODL logs</li>
-<li id="581">Hash functions are properly applied</li>
-</ul>
-<h2 id="582">v2024.05.20</h2>
-<h3 id="583">Fixed</h3>
-<h4 id="584">GUI</h4>
+<h2 id="579">Selecting columns</h2>
+<p id="581">Right-click a heading in the file/folder pane to open <strong>Select Columns</strong>.</p>
+<p id="583">Available optional columns are:</p>
 <ul id="585">
-<li id="585">fixes for lock icon</li>
+<li>Date created</li>
+<li id="586">Date accessed</li>
+<li id="587">Date modified</li>
+<li id="588">Size</li>
 </ul>
-<h4 id="586">GUI/commandline</h4>
-<ul id="587">
-<li id="587">not enough values to unpack (expected 4, got 2)</li>
-<li id="588">cannot insert level_0, already exists</li>
+<p id="590">The selected state is saved in <code>ode.settings</code>.</p>
+<p id="592"><img alt="" src="./Images/columns.png"/></p>
+<h2 id="594">Breadcrumb navigation</h2>
+<p id="596">The breadcrumb area reflects the current location and can be used as part of normal navigation through the reconstructed OneDrive structure.</p>
+<p id="598"><img alt="" src="./Images/breadcrumb.png"/></p>
+<h2 id="600">File/folder context menu</h2>
+<p id="602">Right-click a file or folder to display context-sensitive actions.</p>
+<p id="604">Depending on the selected item, the menu can provide:</p>
+<ul id="606">
+<li><strong>Remove OneDrive Folder</strong> for a top-level loaded OneDrive root;</li>
+<li id="607"><strong>Copy &gt; Name</strong>;</li>
+<li id="608"><strong>Copy &gt; Path</strong>;</li>
+<li id="609"><strong>Copy &gt; Details</strong>;</li>
+<li id="610"><strong>Expand folders</strong>;</li>
+<li id="611"><strong>Collapse folders</strong>.</li>
 </ul>
-<h2 id="589">v2024.05.17</h2>
-<h3 id="590">Added</h3>
-<h4 id="591">GUI</h4>
-<ul id="592">
-<li id="592">add lock icon</li>
+<p id="613"><img alt="" src="./Images/context_menu.png"/></p>
+<hr id="615"/>
+<h1 id="search">Search</h1>
+<p id="619">The main OneDrive Folders tab contains a search field near the top of the view.</p>
+<p id="621">Enter search text and press <strong>Enter</strong> or use the search button.</p>
+<p id="623">Current global search can include:</p>
+<ul id="625">
+<li>normal OneDrive tree/file data;</li>
+<li id="626">FileUsageSync data;</li>
+<li id="627">thumbnail metadata.</li>
 </ul>
-<h3 id="593">Fixed</h3>
-<h4 id="594">GUI/commandline</h4>
-<ul id="595">
-<li id="595">fixed empty hash error</li>
-<li id="596">fixed empty volumeID error</li>
-<li id="597">fixed empty values in size, sharedItem, and Media</li>
-</ul>
-<h2 id="598">v2024.03.22</h2>
-<h3 id="599">Added</h3>
-<h4 id="600">GUI/commandline</h4>
-<ul id="601">
-<li id="601">od_GraphMetadata_Records</li>
-<li id="602">od_HydrationData</li>
-<li id="603">filter_delete_info</li>
-<li id="604">spoPermissions for scope</li>
-<li id="605">Decode vault logs</li>
-</ul>
-<h4 id="606">GUI</h4>
-<ul id="607">
-<li id="607">Double click folder in middle pane</li>
-<li id="608">Breadcrumb viewer</li>
-<li id="609">Export corolated logs</li>
-</ul>
-<h3 id="610">Fixed</h3>
-<h4 id="611">GUI</h4>
-<ul id="612">
-<li id="612">CStruct, clean up apperance</li>
-</ul>
-<h4 id="613">GUI/commandline</h4>
-<ul id="614">
-<li id="614">Fix inRecycleBin</li>
-<li id="615">Combined recycle artifacts to eliminate multiples of same file/folder</li>
-</ul>
-<h2 id="616">v2023.12.20</h2>
-<h3 id="617">Fixed</h3>
-<h4 id="618">GUI/commandline</h4>
-<ul id="619">
-<li id="619">Added more error checking in ODL parser</li>
-<li id="620">spoPermissions wrong in v35 and v36 dat files</li>
-</ul>
-<h2 id="621">v2023.12.13</h2>
-<h3 id="622">Added</h3>
-<h4 id="623">GUI/commandline</h4>
-<ul id="624">
-<li id="624">Media data</li>
-<li id="625">spoPermissions</li>
-</ul>
-<h3 id="626">Fixed</h3>
-<h4 id="627">GUI</h4>
-<ul id="628">
-<li id="628">Increased sash size</li>
-<li id="629">File/Folder status</li>
-</ul>
-<h4 id="630">GUI/commandline</h4>
-<ul id="631">
-<li id="631">Proper nesting of files/folders</li>
-<li id="632">json format</li>
-<li id="633">Code cleanup</li>
-</ul>
-<h2 id="634">v2023.09.22</h2>
-<h3 id="635">Fixed</h3>
-<h4 id="636">GUI/commandline</h4>
-<ul id="637">
-<li id="637">updated odl parser for version 3</li>
-</ul>
-<h2 id="638">v2023.09.07</h2>
-<h3 id="639">Added</h3>
-<h4 id="640">GUI/commandline</h4>
-<ul id="641">
-<li id="641">New dat file parser</li>
-<li id="642">File/Folder status</li>
-</ul>
-<h4 id="643">GUI</h4>
-<ul id="644">
-<li id="644">Updates to interface</li>
-</ul>
-<h3 id="645">Fixed</h3>
-<h4 id="646">GUI</h4>
+<p id="629">Auxiliary FileUsageSync and thumbnail matches are correlated back to a native OneDrive item when a stable identifier/path/name relationship can be established. This allows search-result selection and double-click navigation to reuse the normal OneDrive navigation model.</p>
+<p id="631">Search results are displayed in the middle search-results pane. Selecting a result updates related details. Double-clicking a result navigates to the associated OneDrive/FileUsage/thumbnail location where supported.</p>
+<p id="633"><img alt="" src="./Images/search.png"/></p>
+<hr id="635"/>
+<h1 id="file-and-folder-details">File and folder details</h1>
+<p id="639">Selecting a file/folder populates the Details area. The tabs that appear depend on the metadata available for that item.</p>
+<p id="641"><img alt="" src="./Images/details.png"/></p>
+<h2 id="643">Details</h2>
+<p id="645">The base Details tab can include fields such as:</p>
 <ul id="647">
-<li id="647">File count 0 on json import</li>
-<li id="648">NTUSER.DAT search performance</li>
-<li id="649">Double parsing dat file in live</li>
-<li id="650">Space missing from eTag in Details</li>
-<li id="651">Infinate loop when searching for logs in certain</li>
-<li id="652">Search box and details higlighting not taking</li>
-<li id="653">SQLite issues with live path variable messed up</li>
-<li id="654">Live Sysem does not need to be on the same drive as profiles</li>
+<li>Name</li>
+<li id="648">Path</li>
+<li id="649">Type</li>
+<li id="650">Size</li>
+<li id="651">parent/resource identifiers</li>
+<li id="652">eTag/cTag-related values</li>
+<li id="653">hash information</li>
+<li id="654">file/folder status</li>
+<li id="655">hydration/pin-state data</li>
+<li id="656">timestamps</li>
+<li id="657">other values exposed by the underlying artifact version.</li>
 </ul>
-<h4 id="655">GUI/commandline</h4>
-<ul id="656">
-<li id="656">Error handling for unknown dat version</li>
-<li id="657">cstruct warning clarified</li>
-<li id="658">Inconsistent size format with recbin</li>
-<li id="659">Convert SQLite timestamp to iso8601 format</li>
+<p id="659">The exact field set is artifact- and version-dependent.</p>
+<h2 id="661">Metadata</h2>
+<p id="663">Displays additional ListSync/Graph/OneDrive metadata as key/value content.</p>
+<h2 id="665">MetadataJSON</h2>
+<p id="667">Displays structured metadata associated with media/graph information where available.</p>
+<h2 id="669">filePolicies</h2>
+<p id="671">Displays policy-related values when present in the parsed metadata.</p>
+<h2 id="673">OCR_Data</h2>
+<p id="675">Displays OCR text recovered from supported ListSync/media metadata.</p>
+<h2 id="677">SharedWith</h2>
+<p id="679">Displays sharing information in a table, including fields such as:</p>
+<ul id="681">
+<li>Shared with</li>
+<li id="682">Date</li>
+<li id="683">Shared by</li>
 </ul>
-<h2 id="660">v2023.07.05</h2>
-<h3 id="661">Fixed</h3>
-<h4 id="662">GUI</h4>
-<ul id="663">
-<li id="663">Help dialog</li>
+<p id="685">The tab appears only when sharing details are available for the selected item.</p>
+<hr id="687"/>
+<h1 id="onedrive-odl-logs">OneDrive ODL logs</h1>
+<p id="691">OneDrive diagnostic logs are binary artifacts used by the OneDrive client for diagnostics and telemetry. OneDriveExplorer can parse and display them in dedicated Log tabs.</p>
+<p id="693">Each loaded profile/log source receives its own log tab.</p>
+<p id="695"><img alt="" src="./Images/log_tab.png"/></p>
+<h2 id="697">Common ODL columns</h2>
+<p id="699">Current parsed ODL output includes fields such as:</p>
+<div class="table-wrap"><table id="701">
+<thead>
+<tr>
+<th>Column</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr id="703">
+<td><code>Profile</code></td>
+<td>OneDrive profile/log folder associated with the record</td>
+</tr>
+<tr id="704">
+<td><code>Key_Type</code></td>
+<td>ODL key/deobfuscation type when applicable</td>
+</tr>
+<tr id="705">
+<td><code>Log_Type</code></td>
+<td>ODL log family derived from the filename</td>
+</tr>
+<tr id="706">
+<td><code>Filename</code></td>
+<td>Source log filename</td>
+</tr>
+<tr id="707">
+<td><code>File_Index</code></td>
+<td>Record position/index within the parsed file</td>
+</tr>
+<tr id="708">
+<td><code>Timestamp</code></td>
+<td>Decoded record timestamp</td>
+</tr>
+<tr id="709">
+<td><code>One_Drive_Version</code></td>
+<td>OneDrive version stored in the ODL file header</td>
+</tr>
+<tr id="710">
+<td><code>OS_Version</code></td>
+<td>OS version stored in the ODL file header, when available</td>
+</tr>
+<tr id="711">
+<td><code>Code_File</code></td>
+<td>Source-code filename embedded in the record</td>
+</tr>
+<tr id="712">
+<td><code>source_code_line_number</code></td>
+<td>Source line number embedded in the record</td>
+</tr>
+<tr id="713">
+<td><code>Event_ID</code></td>
+<td>Event identifier extracted from supported ODL records</td>
+</tr>
+<tr id="714">
+<td><code>Provider_GUID</code></td>
+<td>Provider/event GUID decoded from supported ODL records</td>
+</tr>
+<tr id="715">
+<td><code>Schema_Match</code></td>
+<td>CStruct matching/recovery status</td>
+</tr>
+<tr id="716">
+<td><code>RAW_REMAINDER_HEX</code></td>
+<td>Formatted hex/ASCII view of CStruct bytes not decoded by the schema</td>
+</tr>
+<tr id="717">
+<td><code>Function</code></td>
+<td>Source function embedded in the record</td>
+</tr>
+<tr id="718">
+<td><code>Context_Data</code></td>
+<td>Parsed context data, when present</td>
+</tr>
+<tr id="719">
+<td><code>Description</code></td>
+<td>CStruct description when a schema matched</td>
+</tr>
+<tr id="720">
+<td><code>Params</code></td>
+<td>Human-readable parsed parameter text</td>
+</tr>
+<tr id="721">
+<td><code>Param1</code>–<code>Param19</code></td>
+<td>Individual parsed parameter values</td>
+</tr>
+</tbody>
+</table></div>
+<p id="723">Not every record populates every column.</p>
+<h2 id="725">Sorting</h2>
+<p id="727">Right-click a column header to open the PandasTable header menu and choose ascending or descending sorting for the selected column(s).</p>
+<p id="729">Sorting operates on the current filtered view without modifying the original source DataFrame.</p>
+<h2 id="731">Viewing cell contents</h2>
+<p id="733">Double-click a cell to open the cell-content viewer. This is useful for long <code>Params</code>, <code>Context_Data</code>, metadata, and other values that are visually truncated in the table.</p>
+<p id="735"><code>RAW_REMAINDER_HEX</code> has a specialized viewer described in the CStruct recovery section.</p>
+<hr id="737"/>
+<h1 id="filtering-odl-log-tabs">Filtering ODL log tabs</h1>
+<p id="741">ODL Log tabs provide two complementary filter systems that work together:</p>
+<ol id="743">
+<li>a quick global text filter across all columns;</li>
+<li id="744">structured column filters represented by a filter-expression tree.</li>
+</ol>
+<p id="746">Both systems can be active at the same time. A row must satisfy the quick text search and the structured filter expression.</p>
+<h2 id="748">Quick Filter field</h2>
+<p id="750">At the top of a Log tab:</p>
+<ol id="752">
+<li>type text into <strong>Filter</strong>;</li>
+<li id="753">press <strong>Enter</strong> or click <strong>Filter</strong>;</li>
+<li id="754">click <strong>Clear</strong> or press <strong>Escape</strong> while focused in the filter field to clear the quick search.</li>
+</ol>
+<p id="756">The quick filter is a case-insensitive literal search across all columns.</p>
+<p id="758"><img alt="" src="./Images/log_filter_simple.png"/></p>
+<h2 id="760">Column header filtering</h2>
+<p id="762">Right-click a Log-table column header. In addition to sorting, the menu contains filter commands for the selected column.</p>
+<p id="764">Choose <strong>Filter <code>&lt;column&gt;</code>…</strong> to open the column filter dialog.</p>
+<p id="766"><img alt="" src="./Images/column_filter.png"/></p>
+<h2 id="768">Values tab</h2>
+<p id="770">The <strong>Values</strong> tab loads the distinct values for the selected source column.</p>
+<p id="772">Features include:</p>
+<ul id="774">
+<li>searchable values;</li>
+<li id="775">checkbox-style value selection;</li>
+<li id="776"><code>(All)</code> handling;</li>
+<li id="777"><code>(Blanks)</code> handling for empty values;</li>
+<li id="778">no artificial display limit on distinct matching values;</li>
+<li id="779">Apply, Clear Filter, and Close controls.</li>
 </ul>
-<h4 id="664">GUI/commandline</h4>
-<ul id="665">
-<li id="665">SQL is now read-only (fixes errors and is more forensically sound)</li>
-<li id="666">Code cleanup</li>
+<p id="781">The status area reports the number of matching values and total distinct values.</p>
+<p id="783"><img alt="" src="./Images/column_filter2.png"/></p>
+<p id="785">Selecting a small subset is represented internally as an OR group of equality conditions. When most values are selected, OneDriveExplorer can represent the smaller inverse set instead. This keeps the filter expression compact while producing the same result.</p>
+<h2 id="787">Text Filters tab</h2>
+<p id="789">The <strong>Text Filters</strong> tab supports the following operators:</p>
+<ul id="791">
+<li>Equals</li>
+<li id="792">Does not equal</li>
+<li id="793">Contains</li>
+<li id="794">Does not contain</li>
+<li id="795">Is like</li>
+<li id="796">Is not like</li>
+<li id="797">Begins with</li>
+<li id="798">Ends with</li>
+<li id="799">Is greater than</li>
+<li id="800">Is greater than or equal to</li>
+<li id="801">Is less than</li>
+<li id="802">Is less than or equal to</li>
 </ul>
-<h2 id="667">v2023.05.05</h2>
-<h3 id="668">Added</h3>
-<h4 id="669">commandline/GUI</h4>
-<ul id="670">
-<li id="670">Added parsing of new OneDrive SQLite databases</li>
+<p id="804"><code>Is like</code> and <code>Is not like</code> support Timeline Explorer-style wildcard behavior:</p>
+<div class="lang-text editor-colors" id="806"><div class="text"><pre>
+* = any text
+? = one character
+</pre></div>
+</div>
+<p id="811">Comparison filters prefer numeric comparison when the target is numeric and the column contains numeric values. Date/time comparison is attempted next where appropriate; otherwise comparison falls back to case-insensitive lexical values.</p>
+<p id="813"><img alt="" src="./Images/filter_text.png"/></p>
+<h2 id="815">Filter bar</h2>
+<p id="817">Active structured filters are displayed in the filter bar at the bottom of each Log tab.</p>
+<p id="819">The bar includes:</p>
+<ul id="821">
+<li>a persistent <code>×</code> at the far left to clear the entire structured filter expression;</li>
+<li id="822">filter chips showing column, operator, and value;</li>
+<li id="823"><code>AND</code>, <code>OR</code>, and parenthesis text for grouped expressions;</li>
+<li id="824">an <strong>Edit Filter</strong> button.</li>
 </ul>
-<h2 id="671">v2023.03.10</h2>
-<h3 id="672">Fixed</h3>
-<h4 id="673">GUI</h4>
-<ul id="674">
-<li id="674">Clear button visuals</li>
-<li id="675">Updated Copyright in About pane</li>
+<p id="826">Individual filter-chip <code>×</code> controls appear on the <strong>right side of a chip only while that chip is hovered</strong>.</p>
+<p id="828">Header-generated multi-value filters are summarized compactly, for example:</p>
+<div class="lang-text editor-colors" id="830"><div class="text"><pre>
+Description  Is one of  30 values
+</pre></div>
+</div>
+<p id="834">instead of showing 30 separate equality chips.</p>
+<p id="836"><img alt="" src="./Images/filter_row.png"/></p>
+<h2 id="838">Filter Editor</h2>
+<p id="840">Click <strong>Edit Filter</strong> to open the visual filter editor.</p>
+<p id="842">The editor supports nested groups with:</p>
+<ul id="844">
+<li>And</li>
+<li id="845">Or</li>
+<li id="846">Not And</li>
+<li id="847">Not Or</li>
 </ul>
-<h3 id="676">Added</h3>
-<h4 id="677">GUI</h4>
-<ul id="678">
-<li id="678">Sync with Github</li>
+<p id="849">Groups can contain conditions and additional nested groups.</p>
+<p id="851">Each condition contains:</p>
+<ul id="853">
+<li>Column</li>
+<li id="854">Operator</li>
+<li id="855">Value</li>
 </ul>
-<h4 id="679">commandline</h4>
-<ul id="680">
-<li id="680">--clist option to list ODL cstructs and check for errors</li>
-<li id="681">--guids option  to generate GUIDs for Cstructs</li>
-<li id="682">--sync command to sync cstructs</li>
-</ul>
-<h2 id="683">v2023.03.06</h2>
-<h3 id="684">Added</h3>
-<h4 id="685">GUI</h4>
-<ul id="686">
-<li id="686">Clear button in search box</li>
-</ul>
-<h4 id="687">commandline/GUI</h4>
-<ul id="688">
-<li id="688">Progress bar for deleted items</li>
-</ul>
-<h3 id="689">Fixed</h3>
-<h4 id="690">GUI</h4>
-<ul id="691">
-<li id="691">Remove search term when disabled</li>
-<li id="692">Clear search when adding OneDrive settings data</li>
-</ul>
-<h2 id="693">v2022.12.09</h2>
-<h3 id="694">Fixed</h3>
-<h4 id="695">commandline</h4>
-<ul id="696">
-<li id="696">Fixed error when using -l with -f</li>
-<li id="697">ODL saves to --csv path (default is .)</li>
-</ul>
-<h4 id="698">GUI</h4>
-<ul id="699">
-<li id="699">ODL saves to Auto Save Path</li>
-</ul>
-<h2 id="700">v2022.12.08</h2>
-<h3 id="701">Added</h3>
-<h4 id="702">commandline/GUI</h4>
-<ul id="703">
-<li id="703">Account for all business accounts (can be up to 9 total)</li>
-<li id="704">Add switch to change cstruct directory</li>
-<li id="705">Validate cstruct files</li>
-</ul>
-<h4 id="706">GUI</h4>
-<ul id="707">
-<li id="707">Added tooltips</li>
-<li id="708">Import ODL from csv</li>
-<li id="709">Validates ode.settings file (no need to delete on new update)</li>
-</ul>
-<h3 id="710">Fixed</h3>
-<h4 id="711">commandline</h4>
-<ul id="712">
-<li id="712">Fixed json error</li>
-</ul>
-<h4 id="713">GUI</h4>
-<ul id="714">
-<li id="714">Fixed json import error</li>
-<li id="715">Error handling for importing bad csv's</li>
-</ul>
-<h2 id="716">v2022.11.08</h2>
-<h3 id="717">Added</h3>
-<h4 id="718">commandline/GUI</h4>
-<ul id="719">
-<li id="719">Support unobfuscation with <code>general.keystore</code> file</li>
-</ul>
-<h2 id="720">v2022.11.04</h2>
-<h3 id="721">Added</h3>
-<h4 id="722">commandline/GUI</h4>
-<ul id="723">
-<li id="723">Use ObfuscationStringMap.txt if present</li>
-<li id="724">ODL maps</li>
-</ul>
-<h4 id="725">GUI</h4>
-<ul id="726">
-<li id="726">Indicator for saving log files</li>
-<li id="727">Cell pop out</li>
-<li id="728">Log entries pane</li>
-<li id="729">Export treeview to png, pdf</li>
-</ul>
-<h3 id="730">Fixed</h3>
-<h4 id="731">commandline/GUI</h4>
-<ul id="732">
-<li id="732">Find all deleted files for business</li>
-</ul>
-<h4 id="733">GUI</h4>
-<ul id="734">
-<li id="734">Fixed freezing in message window</li>
-<li id="735">Better column sizing</li>
-</ul>
-<h2 id="736">v2022.06.17</h2>
-<h3 id="737">Added</h3>
-<h4 id="738">commandline/GUI</h4>
-<ul id="739">
-<li id="739">Find deleted files</li>
-<li id="740">SHA1 of deleted file for OneDrive personal</li>
-<li id="741">quickxorhash of deleted file for OneDrive business</li>
-<li id="742">ODL logs (experimental)</li>
-</ul>
-<h4 id="743">GUI</h4>
-<ul id="744">
-<li id="744">Highlight on right click in treeview</li>
-<li id="745">Removed empty values from Details pane</li>
-<li id="746">Parse live system</li>
-<li id="747">File/Folder count columns</li>
-<li id="748">Projects</li>
-</ul>
-<h3 id="749">Fixed</h3>
-<h4 id="750">GUI</h4>
-<ul id="751">
-<li id="751">Minimum width on slider left/right</li>
-<li id="752">Bug fixes</li>
-</ul>
-<h2 id="753">v2022.05.18</h2>
-<h3 id="754">Fixed</h3>
-<ul id="755">
-<li id="755">Update to OneDrive broke parsing</li>
-</ul>
-<h2 id="756">v2022.04.06</h2>
-<h3 id="757">Added</h3>
-<h4 id="758">commandline/GUI</h4>
-<ul id="759">
-<li id="759">New parsing method</li>
-<li id="760">Unicode support for names</li>
-<li id="761">quicXorHash/SHA1 of file</li>
-</ul>
-<h3 id="762">Fixed</h3>
-<h4 id="763">GUI</h4>
-<ul id="764">
-<li id="764">Search not working properly if file is removed</li>
-<li id="765">Unable to save a csv or html</li>
-</ul>
-<h2 id="766">v2022.03.11-r1</h2>
-<h3 id="767">Added</h3>
-<h4 id="768">commandline</h4>
-<ul id="769">
-<li id="769">-d option for using with KAPE</li>
-</ul>
-<h2 id="770">v2022.03.11</h2>
-<h3 id="771">Added</h3>
-<h4 id="772">commandline/GUI</h4>
-<ul id="773">
-<li id="773">Added path in JSON</li>
-</ul>
-<h4 id="774">GUI</h4>
-<ul id="775">
-<li id="775">Unload all folders changed to Unload all files</li>
-<li id="776">Enabled Details pane to allow for copy/paste of information</li>
-<li id="777">Path in Details pane</li>
-<li id="778">Disable collapse folders when there are no folders to collapse</li>
-<li id="779">Files/Folders alphabetical order</li>
-<li id="780">Indication if search term is not found</li>
-<li id="781">Progress bar on exe splash screen</li>
-<li id="782">file/folder count when parsing JSON</li>
-<li id="783">Copy Menu
-<ul id="784">
-<li id="784">Copy Name</li>
-<li id="785">Copy Path</li>
-<li id="786">Copy Details</li>
-</ul>
-</li>
-</ul>
-<h3 id="787">Fixed</h3>
-<ul id="788">
-<li id="788">Changed buffer to prevent names from getting cut off</li>
-<li id="789">Fixed paths to be Windows paths \ vs /</li>
-</ul>
-<h2 id="790">v2022.03.04</h2>
-<h3 id="791">Added</h3>
-<h4 id="792">commandline</h4>
-<ul id="793">
-<li id="793">--debug argument</li>
-</ul>
-<h4 id="794">GUI</h4>
-<ul id="795">
-<li id="795">Debug messages</li>
-</ul>
-<h3 id="796">Fixed</h3>
-<ul id="797">
-<li id="797">Freezing on Import JSON/CSV</li>
-<li id="798">Menus and Find were not disabled during Load JSON</li>
-<li id="799">Handle error if Name is not found</li>
-</ul>
-<h2 id="800">v2022.03.02</h2>
-<h3 id="801">Added</h3>
-<h4 id="802">commandline/GUI</h4>
-<ul id="803">
-<li id="803">Registry hive option</li>
-<li id="804">File size information</li>
-</ul>
-<h4 id="805">GUI</h4>
-<ul id="806">
-<li id="806">Disable hive dialog in Preferences</li>
-</ul>
-<h3 id="807">Fixed</h3>
-<ul id="808">
-<li id="808">Error in file/folder count that could cause the GUI to freeze</li>
-<li id="809">Disabled Find unless something is loaded</li>
-<li id="810">--pretty changed to check box in Preferences</li>
-<li id="811">Set minimum size on GUI</li>
-</ul>
-<h2 id="812">v2022.02.23</h2>
-<h3 id="813">Added</h3>
-<h4 id="814">commandline/GUI</h4>
-<ul id="815">
-<li id="815">Shared folders added to JSON</li>
-</ul>
-<h4 id="816">GUI</h4>
-<ul id="817">
-<li id="817">Options menu
-<ul id="818">
-<li id="818">Save to JSON</li>
-<li id="819">Save to CSV</li>
-<li id="820">Save to HTML</li>
-<li id="821">Save to path</li>
-</ul>
-</li>
-<li id="822">Splash screen to executable</li>
-<li id="823">More icons</li>
-</ul>
-<h2 id="824">v2022.02.18</h2>
-<h3 id="825">Added</h3>
-<h4 id="826">commandline</h4>
-<ul id="827">
-<li id="827">Export to csv</li>
-<li id="828">Export to html</li>
-</ul>
-<h4 id="829">GUI</h4>
-<ul id="830">
-<li id="830">Import csv</li>
-<li id="831">Horizontal scrollbar on treeview</li>
-<li id="832">icons</li>
-<li id="833">Requires Pillow</li>
-</ul>
-<h3 id="834">Fixed</h3>
-<ul id="835">
-<li id="835">Bug where one folder and its contents would get dropped</li>
-<li id="836">File/folder count</li>
-</ul>
-<h2 id="837">v2022.02.16</h2>
-<h3 id="838">Added</h3>
-<ul id="839">
-<li id="839">Requires pandas</li>
-</ul>
-<h3 id="840">Fixed</h3>
-<ul id="841">
-<li id="841">Folder_UUID is now ParentId</li>
-<li id="842">Object_UUID is now DriveItemId</li>
-<li id="843">Names not resolving properly</li>
-<li id="844">Huge performance increase to parser</li>
-</ul>
-<h2 id="845">v2022.02.11</h2>
-<h3 id="846">Added</h3>
-<h4 id="847">GUI</h4>
-<ul id="848">
-<li id="848">Autosaves parsed data to JSON</li>
-<li id="849">Load multiple dat/json</li>
-<li id="850">Added load JSON</li>
-<li id="851">Unload of individual or all files</li>
-<li id="852">Better ordering of folder structure</li>
-<li id="853">Right click menu
-<ul id="854">
-<li id="854">Remove folder</li>
-<li id="855">Copy</li>
-<li id="856">Expand folder</li>
-<li id="857">Collapse folder</li>
-</ul>
-</li>
-</ul>
-<h4 id="858">cmdline/GUI</h4>
-<ul id="859">
-<li id="859">Top level object, Type changed to Root, Name changed to name of parsed file</li>
-<li id="860">Default JSON file name changed from OneDrive.json to &lt;filename&gt;_OneDrive.json</li>
-</ul>
-<h3 id="861">Fixed</h3>
-<ul id="862">
-<li id="862">Minor code cleanup</li>
-</ul>
-<h2 id="863">v2022.02.09</h2>
-<h3 id="864">Added</h3>
-<ul id="865">
-<li id="865">Added search to the GUI</li>
-</ul>
-<h3 id="866">Fixed</h3>
+<p id="857">Group <code>+</code>/<code>×</code> controls and condition <code>×</code> controls appear on hover to reduce visual clutter. Selector fields are compact and open their choices when clicked.</p>
+<p id="859">The expression preview at the bottom shows the current logical expression.</p>
+<p id="861"><img alt="" src="./Images/filter_editor.png"/></p>
+<h2 id="863">Clearing filters</h2>
+<p id="865">You can clear filters in several ways:</p>
 <ul id="867">
-<li id="867">Can load new file in GUI without closing</li>
-<li id="868">Improved personal file parsing</li>
-<li id="869">Handle exception if object name cannot be found</li>
+<li>click the left <code>×</code> on the bottom filter bar to clear the entire structured filter tree;</li>
+<li id="868">hover a chip and click its right-side <code>×</code> to remove only that condition/group;</li>
+<li id="869">use <strong>Clear Filter</strong> in the column filter popup;</li>
+<li id="870">use <strong>Clear filter on <code>&lt;column&gt;</code></strong> from the column header menu;</li>
+<li id="871">use <strong>Clear all column filters</strong> from the column header menu;</li>
+<li id="872">use <strong>Clear</strong> beside the quick Filter field to clear the global text filter.</li>
 </ul>
-<h2 id="870">v2022.02.08</h2>
-<h3 id="871">Added</h3>
-<ul id="872">
-<li id="872">Added support for OneDrive Personal dat files</li>
+<p id="874">The quick text filter and structured column filters are independent. Clearing one does not necessarily clear the other.</p>
+<hr id="876"/>
+<h1 id="odl-cstruct-parsing-and-recovery">ODL CStruct parsing and recovery</h1>
+<p id="880">CStruct definitions allow OneDriveExplorer to decode structured binary parameter payloads in ODL records instead of relying only on printable-string extraction.</p>
+<p id="882">Definitions are loaded from the configured CStruct directory and matched to supported ODL records using record metadata such as code file, event identifier, and function-derived naming.</p>
+<h2 id="884">Complete schema match</h2>
+<p id="886">When the CStruct definition successfully consumes the complete bounded parameter payload, the parsed values are exposed through <code>Params</code> and <code>Param1</code>–<code>Param19</code> as applicable.</p>
+<h2 id="888">Successful parse with trailing data</h2>
+<p id="890">A CStruct can parse successfully while still leaving bytes that are not described by the definition.</p>
+<p id="892">OneDriveExplorer detects this condition by parsing the bounded parameter payload through a stream and checking how many bytes the structure consumed.</p>
+<p id="894"><code>Schema_Match</code> records the condition using text similar to:</p>
+<div class="lang-text editor-colors" id="896"><div class="text"><pre>
+Partial schema: 135/322 bytes consumed; 187 raw tail byte(s) exposed
+</pre></div>
+</div>
+<p id="900">The remaining bytes are placed in the dedicated <code>RAW_REMAINDER_HEX</code> column instead of being mixed into the normal parameters.</p>
+<p id="902">This is useful when reverse engineering CStructs because it identifies definitions that are valid but incomplete.</p>
+<h2 id="904">EOF recovery</h2>
+<p id="906">If a CStruct expects more data than remains in the bounded parameter payload and raises <code>EOFError</code>, OneDriveExplorer attempts prefix recovery.</p>
+<p id="908">Completed fields before the failure are preserved where possible. <code>Schema_Match</code> describes the failure/recovery, for example:</p>
+<div class="lang-text editor-colors" id="910"><div class="text"><pre>
+Partial EOF: Param7 @ 0x00000048; 6 field(s) recovered; 81/81 bytes consumed; 33 raw tail byte(s) exposed
+</pre></div>
+</div>
+<p id="914">This is different from a successful parse with trailing data:</p>
+<ul id="916">
+<li><strong>Partial schema</strong> — the structure completed successfully but did not consume the entire payload;</li>
+<li id="917"><strong>Partial EOF</strong> — the structure attempted to parse beyond the available payload, and ODE recovered fields completed before the failure.</li>
 </ul>
-<h3 id="873">Fixed</h3>
-<ul id="874">
-<li id="874">Missing files/folders</li>
+<h2 id="919"><code>RAW_REMAINDER_HEX</code></h2>
+<p id="921"><code>RAW_REMAINDER_HEX</code> displays unparsed bytes as a 16-byte-wide offset/hex/ASCII view:</p>
+<div class="lang-text editor-colors" id="923"><div class="text"><pre>
+Offset(h)  00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F  Decoded text
+00000000   08 00 00 00 44 6F 63 75 6D 65 6E 74 20 00 00 00  ....Document ...
+00000010   65 36 66 30 37 34 31 37 62 30 66 64 34 35 37 39  e6f07417b0fd4579
+</pre></div>
+</div>
+<p id="929">Double-click a <code>RAW_REMAINDER_HEX</code> cell to open the specialized viewer.</p>
+<p id="931">The specialized viewer:</p>
+<ul id="933">
+<li>preserves real line breaks;</li>
+<li id="934">uses a fixed-width font;</li>
+<li id="935">disables word wrapping;</li>
+<li id="936">provides horizontal and vertical scrollbars;</li>
+<li id="937">follows the current ttk theme colors;</li>
+<li id="938">supports font-size adjustment.</li>
 </ul>
-<h2 id="875">v2022.02.03</h2>
-<h3 id="876">Initial Release</h3>
-
-                </body>
-            </html>
-            
+<p id="940"><img alt="" src="./Images/hex.png"/></p>
+<h2 id="942">Why bounded parsing matters</h2>
+<p id="944">CStruct parsing is limited to the parameter payload of the current ODL record. Remainder/EOF handling does not use an unbounded file stream, preventing a malformed/incomplete CStruct from consuming bytes belonging to the next ODL record.</p>
+<hr id="946"/>
+<h1 id="fileusagesync-data-views">FileUsageSync data views</h1>
+<p id="950">When <code>Microsoft.FileUsageSync.db</code> or compatible imported FileUsageSync data is loaded, the left-side data-view selector can enable activity-oriented views.</p>
+<p id="952">The FileUsage panel supports multiple loaded profiles through a <strong>Profile</strong> dropdown. Switching profiles changes the activity data shown without requiring the evidence to be reloaded.</p>
+<p id="954"><img alt="" src="./Images/profile2.png"/></p>
+<h2 id="956">Email view</h2>
+<p id="958">The Email view displays sharing-related email activity derived from FileUsageSync data.</p>
+<p id="960">The view can include:</p>
+<ul id="962">
+<li>Email Subject</li>
+<li id="963">Date</li>
+<li id="964">Subject</li>
+<li id="965">ConversationId</li>
+<li id="966">From</li>
+<li id="967">To</li>
+<li id="968">optional Cc recipients</li>
+<li id="969">shared file name/size</li>
+<li id="970">other sharing metadata associated with the selected record.</li>
+</ul>
+<p id="972"><img alt="" src="./Images/email.png"/></p>
+<h2 id="974">Meeting view</h2>
+<p id="976">The Meeting view can display:</p>
+<ul id="978">
+<li>subject/title;</li>
+<li id="979">ICalUid;</li>
+<li id="980">ConversationId;</li>
+<li id="981">MeetingStartTime;</li>
+<li id="982">recurring status;</li>
+<li id="983">shared-file information;</li>
+<li id="984">sharing user and time information;</li>
+<li id="985">participant information where available.</li>
+</ul>
+<p id="987"><img alt="" src="./Images/meeting.png"/></p>
+<h2 id="989">Events view</h2>
+<p id="991">Events use a similar layout to meetings and represent event-oriented records recovered from FileUsageSync sharing history.</p>
+<p id="993"><img alt="" src="./Images/event.png"/></p>
+<h2 id="995">Chat view</h2>
+<p id="997">The Chat view displays Teams chat-related file-sharing activity. If an explicit chat subject is unavailable, participant names may be used as the display subject.</p>
+<p id="999"><img alt="" src="./Images/chat.png"/></p>
+<h2 id="1001">Notes view</h2>
+<p id="1003">The Notes view displays note/self-chat style records identified from the FileUsageSync metadata.</p>
+<p id="1005"><img alt="" src="./Images/note.png"/></p>
+<h2 id="1007">SharePoint view</h2>
+<p id="1009">The SharePoint view groups recovered data by SharePoint/Teams container information and allows navigation into associated files.</p>
+<p id="1011">The view can include:</p>
+<ul id="1013">
+<li>Team/site/container grouping;</li>
+<li id="1014">sub-container/channel information;</li>
+<li id="1015">file lists;</li>
+<li id="1016">detailed metadata for the selected file.</li>
+</ul>
+<p id="1018"><img alt="" src="./Images/sharepoint.png"/></p>
+<hr id="1020"/>
+<h1 id="thumbnail-data">Thumbnail data</h1>
+<p id="1024">When <code>Microsoft.ListSync.Thumbnails.db</code> or an imported <code>_thumbnails.csv</code> is available, OneDriveExplorer can create a dedicated thumbnail tab.</p>
+<p id="1026">Each row displays:</p>
+<ul id="1028">
+<li>a thumbnail preview when image bytes decode successfully;</li>
+<li id="1029">the associated metadata columns from the parsed thumbnail DataFrame.</li>
+</ul>
+<p id="1031"><img alt="" src="./Images/thumbnail_tab.png"/></p>
+<h2 id="1033">Open a thumbnail</h2>
+<p id="1035">Double-click a thumbnail row to open the full thumbnail viewer.</p>
+<p id="1037">The viewer supports:</p>
+<ul id="1039">
+<li>zoom in (<code>+</code>);</li>
+<li id="1040">zoom out (<code>-</code>);</li>
+<li id="1041">reset to 100% (<code>0</code> or the 100% button);</li>
+<li id="1042">mouse-wheel zoom;</li>
+<li id="1043">click-and-drag panning;</li>
+<li id="1044">horizontal/vertical scrollbars when needed.</li>
+</ul>
+<p id="1046"><img alt="" src="./Images/thumbnail_viewer.png"/></p>
+<h2 id="1048">Thumbnail context menu</h2>
+<p id="1050">Right-click a thumbnail row to access:</p>
+<ul id="1052">
+<li><strong>Copy Row</strong> — copies visible metadata as tab-separated text;</li>
+<li id="1053"><strong>Export Image...</strong> — saves the original embedded thumbnail image.</li>
+</ul>
+<h2 id="1055">Export all images</h2>
+<p id="1057">Click <strong>Export All Images</strong> to choose a destination folder and export every decodable image in the current thumbnail dataset.</p>
+<hr id="1059"/>
+<h1 id="projects">Projects</h1>
+<p id="1063">Projects preserve an investigation workspace so the same parsed evidence can be reopened without reparsing all original artifacts.</p>
+<p id="1065">Project files use the <code>.ode_proj</code> extension.</p>
+<p id="1067">Use <strong>File &gt; Project</strong>.</p>
+<p id="1069"><img alt="" src="./Images/project.png"/></p>
+<h2 id="1071">Save</h2>
+<p id="1073"><strong>Save</strong> writes the current project to its existing project path.</p>
+<p id="1075">The project-saving workflow captures Tk-owned state on the GUI thread and performs serialization in the background. This keeps long project saves responsive and avoids worker-thread access to Tk widgets.</p>
+<p id="1077">Projects can preserve:</p>
+<ul id="1079">
+<li>OneDrive tree content;</li>
+<li id="1080">log DataFrames;</li>
+<li id="1081">FileUsage data;</li>
+<li id="1082">thumbnail data;</li>
+<li id="1083">required dynamic images and project metadata.</li>
+</ul>
+<h2 id="1085">SaveAs</h2>
+<p id="1087">Choose a new <code>.ode_proj</code> path.</p>
+<h2 id="1089">Load</h2>
+<p id="1091">Loads a previously saved <code>.ode_proj</code> and reconstructs the saved workspace.</p>
+<h2 id="1093">Unload</h2>
+<p id="1095">Unloads the active project/session content managed by the project workflow.</p>
+<h2 id="1097">Project progress</h2>
+<p id="1099">Large projects can take time to snapshot and serialize. The status/progress controls remain active during the process, and serialization reports bounded progress rather than freezing the GUI for the entire save.</p>
+<hr id="1101"/>
+<h1 id="messages-and-diagnostics">Messages and diagnostics</h1>
+<p id="1105">Open <strong>View &gt; Messages</strong> or press <strong>Ctrl+M</strong>.</p>
+<p id="1107">The Messages window contains application and parsing messages useful for understanding warnings/errors and for troubleshooting.</p>
+<p id="1109">The bottom status bar also displays the total message count. Double-click the message count to open Messages.</p>
+<p id="1111"><img alt="" src="./Images/messages.png"/></p>
+<h2 id="1113">Message indicator colors</h2>
+<p id="1115">The message-count indicator can change color when warnings/errors are present. Viewing the Messages window resets the indicator presentation to its normal state.</p>
+<h2 id="1117">Export messages</h2>
+<p id="1119">Export the Messages contents when reporting a parsing or GUI problem. This provides useful context for troubleshooting.</p>
+<h2 id="1121">Fatal error logs</h2>
+<p id="1123">Unhandled GUI/CLI exceptions can create timestamped <code>ODE_error_*.log</code> files containing the exception information and application version/contact information.</p>
+<h2 id="1125">CLI debug log</h2>
+<p id="1127">Run the CLI with <code>--debug</code> to enable DEBUG/INFO logging and save a timestamped:</p>
+<div class="lang-text editor-colors" id="1129"><div class="text"><pre>
+OneDriveExplorerMessages_YYYY-MM-DDTHHMMSS.log
+</pre></div>
+</div>
+<p id="1133">in the selected output directory.</p>
+<hr id="1135"/>
+<h1 id="cstruct-browser">CStruct browser</h1>
+<p id="1139">CStruct definitions describe structured binary ODL parameter payloads.</p>
+<p id="1141">Open <strong>View &gt; CStructs</strong>.</p>
+<p id="1143"><img alt="" src="./Images/cstructs.png"/></p>
+<p id="1145">The browser displays information such as:</p>
+<ul id="1147">
+<li>Code file</li>
+<li id="1148">Author</li>
+<li id="1149">Functions</li>
+<li id="1150">Version</li>
+<li id="1151">Internal GUID</li>
+<li id="1152">Description</li>
+<li id="1153">total CStruct count</li>
+</ul>
+<p id="1155">Select a CStruct and click <strong>Add'l. Info</strong> to view the underlying function/structure definitions.</p>
+<p id="1157"><img alt="" src="./Images/add_info.png"/></p>
+<p id="1159">Current CStruct metadata can include event-aware fields such as <code>Event_ID</code> and <code>Provider_GUID</code>, depending on the definition.</p>
+<h2 id="1161">CStruct location</h2>
+<p id="1163">By default, CStruct definitions are loaded from the application's CStruct directory. A different directory can be specified from the CLI with:</p>
+<div class="lang-powershell editor-colors" id="1165"><div class="powershell"><pre>
+OneDriveExplorer.exe <span class="powershellOperator">--</span>cstructs <span class="string">"C:\Path\To\CStructs"</span>
+</pre></div>
+</div>
+<h2 id="1169">Validate/list CStructs</h2>
+<p id="1171">Use:</p>
+<div class="lang-powershell editor-colors" id="1173"><div class="powershell"><pre>
+OneDriveExplorer.exe <span class="powershellOperator">--</span>clist
+</pre></div>
+</div>
+<p id="1177">or combine it with <code>--cstructs</code> to validate/list an alternate directory.</p>
+<h2 id="1179">Sync CStructs</h2>
+<p id="1181">Use the GUI <strong>Options &gt; Sync with Github</strong> or CLI <code>--sync</code> to retrieve current definitions from:</p>
+<div class="lang-text editor-colors" id="1183"><div class="text"><pre>
+https://github.com/Beercow/ODEFiles
+</pre></div>
+</div>
+<hr id="1187"/>
+<h1 id="themes-and-fonts">Themes and fonts</h1>
+<p id="1191">OneDriveExplorer supports user-selectable fonts and <code>ttkthemes</code> skins.</p>
+<h2 id="1193">Change font</h2>
+<p id="1195">Use <strong>Options &gt; Font</strong>.</p>
+<p id="1197">Font changes are propagated to supported live views rather than requiring each view to be reloaded.</p>
+<h2 id="1199">Change theme</h2>
+<p id="1201">Use <strong>Options &gt; Skins</strong> and select an installed theme.</p>
+<p id="1203">The current build includes a bridge that applies the active ttk palette to PandasTable-based ODL log tabs, including:</p>
+<ul id="1205">
+<li>data-cell background/foreground;</li>
+<li id="1206">column-header background/foreground;</li>
+<li id="1207">row-number background/foreground;</li>
+<li id="1208">selection colors;</li>
+<li id="1209">grid/header colors;</li>
+<li id="1210">the specialized raw-remainder hex viewer.</li>
+</ul>
+<p id="1212"><img alt="" src="./Images/theme.png"/></p>
+<p id="1214">Theme/font settings are stored in <code>ode.settings</code>.</p>
+<hr id="1216"/>
+<h1 id="exporting-data">Exporting data</h1>
+<p id="1220">OneDriveExplorer supports several export paths depending on the active workflow.</p>
+<h2 id="1222">Automatic parsed-data export</h2>
+<p id="1224">Preferences can automatically save parsed OneDrive metadata as:</p>
+<ul id="1226">
+<li>JSON</li>
+<li id="1227">CSV</li>
+<li id="1228">HTML</li>
+</ul>
+<p id="1230">The configured Auto Save Path controls the destination.</p>
+<h2 id="1232">OneDrive Folders visual export</h2>
+<p id="1234">Use <strong>File &gt; Export 'OneDrive Folders'</strong> to export the reconstructed folder tree as:</p>
+<ul id="1236">
+<li>PNG</li>
+<li id="1237">PDF</li>
+</ul>
+<h2 id="1239">ODL export</h2>
+<p id="1241">ODL data can be automatically saved when <strong>Auto Save ODL</strong> is enabled. Parsed ODL CSV can later be re-imported through <strong>OneDrive logs &gt; Import CSV</strong>.</p>
+<h2 id="1243">Thumbnail export</h2>
+<p id="1245">Thumbnail tabs support:</p>
+<ul id="1247">
+<li>export one image from the row context menu;</li>
+<li id="1248">export all images with <strong>Export All Images</strong>.</li>
+</ul>
+<h2 id="1250">Messages export</h2>
+<p id="1252">The Messages dialog can export application/parsing messages for troubleshooting or case notes.</p>
+<hr id="1254"/>
+<h1 id="command-line-usage">Command-line usage</h1>
+<p id="1258">Run without arguments or use <code>-h</code> to display the current command-line help:</p>
+<div class="lang-powershell editor-colors" id="1260"><div class="powershell"><pre>
+OneDriveExplorer.exe <span class="powershellOperator">-</span>h
+</pre></div>
+</div>
+<p id="1264">The current CLI uses long-form source switches.</p>
+<h2 id="1266">Source modes</h2>
+<p id="1268">Only one primary source mode can be active at a time:</p>
+<ul id="1270">
+<li><code>--LIVE</code></li>
+<li id="1271"><code>--PROFILE</code></li>
+<li id="1272"><code>--LOGS &lt;path&gt;</code></li>
+<li id="1273">individual OneDrive database/settings inputs</li>
+</ul>
+<p id="1275">A bare <code>--LOGS</code> may accompany <code>--LIVE</code> or <code>--PROFILE</code> to include discovered ODL folders.</p>
+<h2 id="1277">Source arguments</h2>
+<div class="table-wrap"><table id="1279">
+<thead>
+<tr>
+<th>Argument</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr id="1281">
+<td><code>--LIVE &lt;directory&gt;</code></td>
+<td>Recursively process a directory for profile artifacts; primarily used with KAPE-style collections</td>
+</tr>
+<tr id="1282">
+<td><code>--PROFILE &lt;directory&gt;</code></td>
+<td>Process a OneDrive profile root</td>
+</tr>
+<tr id="1283">
+<td><code>--SETTINGS_DAT &lt;file&gt;</code></td>
+<td>Parse <code>&lt;UserCid&gt;.dat</code></td>
+</tr>
+<tr id="1284">
+<td><code>--SYNC_ENGINE &lt;file&gt;</code></td>
+<td>Parse <code>SyncEngineDatabase.db</code></td>
+</tr>
+<tr id="1285">
+<td><code>--SAFE_DEL &lt;file&gt;</code></td>
+<td>Parse <code>SafeDelete.db</code></td>
+</tr>
+<tr id="1286">
+<td><code>--LIST_SYNC &lt;file&gt;</code></td>
+<td>Parse <code>Microsoft.ListSync.db</code></td>
+</tr>
+<tr id="1287">
+<td><code>--FILES_ON_DEMAND &lt;file&gt;</code></td>
+<td>Parse <code>Microsoft.FilesOnDemand.db</code></td>
+</tr>
+<tr id="1288">
+<td><code>--FILE_USAGE_SYNC &lt;file&gt;</code></td>
+<td>Parse <code>Microsoft.FileUsageSync.db</code></td>
+</tr>
+<tr id="1289">
+<td><code>--LIST_SYNC_THUMBNAILS &lt;file&gt;</code></td>
+<td>Parse <code>Microsoft.ListSync.Thumbnails.db</code></td>
+</tr>
+<tr id="1290">
+<td><code>--REG_HIVE &lt;file&gt;</code></td>
+<td>Use <code>NTUSER.DAT</code> to resolve OneDrive mount points</td>
+</tr>
+<tr id="1291">
+<td><code>--RECYCLE_BIN &lt;directory&gt;</code></td>
+<td>Correlate <code>$Recycle.Bin</code> data; requires <code>--REG_HIVE</code></td>
+</tr>
+<tr id="1292">
+<td><code>--LOGS [directory]</code></td>
+<td>Parse a standalone ODL directory, or use bare <code>--LOGS</code> with Profile/Live mode</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1294">Output arguments</h2>
+<div class="table-wrap"><table id="1296">
+<thead>
+<tr>
+<th>Argument</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr id="1298">
+<td><code>--output-dir &lt;directory&gt;</code></td>
+<td>Output destination; default is current directory</td>
+</tr>
+<tr id="1299">
+<td><code>--csv</code></td>
+<td>Save CSV output</td>
+</tr>
+<tr id="1300">
+<td><code>--html</code></td>
+<td>Save HTML output</td>
+</tr>
+<tr id="1301">
+<td><code>--json</code></td>
+<td>Save JSON output</td>
+</tr>
+<tr id="1302">
+<td><code>--pretty</code></td>
+<td>Pretty-print JSON</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1304">ODL performance arguments</h2>
+<div class="lang-text editor-colors" id="1306"><div class="text"><pre>
+--odl-workers AUTO|N
+--odl-parallel auto|on|off
+</pre></div>
+</div>
+<p id="1311"><code>--odl-workers</code> accepts <code>auto</code> or an integer from 1 to 12.</p>
+<h2 id="1313">CStruct/diagnostic arguments</h2>
+<div class="table-wrap"><table id="1315">
+<thead>
+<tr>
+<th>Argument</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr id="1317">
+<td><code>--clist</code></td>
+<td>List/validate available CStructs and exit</td>
+</tr>
+<tr id="1318">
+<td><code>--cstructs &lt;path&gt;</code></td>
+<td>Use an alternate CStruct directory</td>
+</tr>
+<tr id="1319">
+<td><code>--sync</code></td>
+<td>Download current CStructs from ODEFiles and exit</td>
+</tr>
+<tr id="1320">
+<td><code>--debug</code></td>
+<td>Enable DEBUG/INFO logging and save a messages log</td>
+</tr>
+<tr id="1321">
+<td><code>--guids</code></td>
+<td>Generate 10 random GUIDs for CStruct development and exit</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1323">Examples</h2>
+<h3 id="1325">Parse a profile and export CSV/JSON</h3>
+<div class="lang-powershell editor-colors" id="1327"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>PROFILE <span class="string">"%LOCALAPPDATA%\Microsoft\OneDrive"</span> `
+  <span class="powershellOperator">--</span>csv <span class="powershellOperator">--</span>json `
+  <span class="powershellOperator">--</span>output<span class="powershellOperator">-</span>dir <span class="string">"C:\Temp\ODE"</span>
+</pre></div>
+</div>
+<h3 id="1334">Parse a profile and include discovered ODL logs</h3>
+<div class="lang-powershell editor-colors" id="1336"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>PROFILE <span class="string">"C:\Evidence\OneDrive"</span> `
+  <span class="powershellOperator">--</span>LOGS `
+  <span class="powershellOperator">--</span>csv `
+  <span class="powershellOperator">--</span>output<span class="powershellOperator">-</span>dir <span class="string">"C:\Temp\ODE"</span>
+</pre></div>
+</div>
+<h3 id="1344">Parse a SyncEngine database</h3>
+<div class="lang-powershell editor-colors" id="1346"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>SYNC_ENGINE <span class="string">"C:\Evidence\SyncEngineDatabase.db"</span> `
+  <span class="powershellOperator">--</span>csv
+</pre></div>
+</div>
+<h3 id="1352">Parse a profile with registry and recycle-bin correlation</h3>
+<div class="lang-powershell editor-colors" id="1354"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>PROFILE <span class="string">"C:\Evidence\OneDrive"</span> `
+  <span class="powershellOperator">--</span>REG_HIVE <span class="string">"C:\Evidence\NTUSER.DAT"</span> `
+  <span class="powershellOperator">--</span>RECYCLE_BIN <span class="string">"C:\Evidence\$Recycle.Bin"</span> `
+  <span class="powershellOperator">--</span>csv
+</pre></div>
+</div>
+<h3 id="1362">Parse ODL logs</h3>
+<div class="lang-powershell editor-colors" id="1364"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>LOGS <span class="string">"C:\Evidence\OneDrive\logs\Business1"</span> `
+  <span class="powershellOperator">--</span>csv `
+  <span class="powershellOperator">--</span>output<span class="powershellOperator">-</span>dir <span class="string">"C:\Temp\ODE"</span>
+</pre></div>
+</div>
+<h3 id="1371">Force the single-process ODL reference path</h3>
+<div class="lang-powershell editor-colors" id="1373"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>LOGS <span class="string">"C:\Evidence\OneDrive\logs\Business1"</span> `
+  <span class="powershellOperator">--</span>odl<span class="powershellOperator">-</span>parallel off `
+  <span class="powershellOperator">--</span>csv
+</pre></div>
+</div>
+<h3 id="1380">Use four ODL workers</h3>
+<div class="lang-powershell editor-colors" id="1382"><div class="powershell"><pre>
+OneDriveExplorer.exe `
+  <span class="powershellOperator">--</span>LOGS <span class="string">"C:\Evidence\OneDrive\logs\Business1"</span> `
+  <span class="powershellOperator">--</span>odl<span class="powershellOperator">-</span>parallel on `
+  <span class="powershellOperator">--</span>odl<span class="powershellOperator">-</span>workers 4 `
+  <span class="powershellOperator">--</span>csv
+</pre></div>
+</div>
+<h2 id="1390">Argument restrictions</h2>
+<ul id="1392">
+<li><code>--RECYCLE_BIN</code> requires <code>--REG_HIVE</code>.</li>
+<li id="1393"><code>--LIVE</code> cannot be combined with <code>--REG_HIVE</code> or <code>--RECYCLE_BIN</code>.</li>
+<li id="1394">Bare <code>--LOGS</code> is valid only with <code>--LIVE</code> or <code>--PROFILE</code>.</li>
+<li id="1395">Do not combine multiple primary source modes.</li>
+</ul>
+<hr id="1397"/>
+<h1 id="forensic-use-notes">Forensic-use notes</h1>
+<h2 id="1401">Preserve source evidence</h2>
+<p id="1403">Work from forensic copies whenever possible. Maintain acquisition hashes and chain-of-custody information outside OneDriveExplorer as required by your laboratory procedures.</p>
+<h2 id="1405">SQLite access</h2>
+<p id="1407">Supported SQLite evidence is opened read-only where implemented by the parser. The purpose is examination, not modification of source databases.</p>
+<h2 id="1409">Registry and Recycle Bin</h2>
+<p id="1411"><code>NTUSER.DAT</code> and <code>$Recycle.Bin</code> are correlation sources. Their presence can improve path/mount/deletion context but does not replace examination of the underlying OneDrive metadata.</p>
+<h2 id="1413">ODL interpretation</h2>
+<p id="1415">ODL is diagnostic/telemetry data. Field names and structures vary by OneDrive version, log version, event family, and available CStruct definitions.</p>
+<p id="1417">Treat <code>Description</code>, <code>Params</code>, and recovered CStruct fields as decoded interpretation of the binary payload. Use <code>Schema_Match</code> and <code>RAW_REMAINDER_HEX</code> to understand whether a CStruct completely described the parameter buffer.</p>
+<h2 id="1419"><code>Event_ID</code> and <code>Provider_GUID</code></h2>
+<p id="1421">These fields are populated for supported records where the ODL structure exposes the candidate event metadata. Empty values do not necessarily mean the record lacks forensic value.</p>
+<h2 id="1423">Partial CStruct data</h2>
+<p id="1425">Do not treat a <code>Partial schema</code> or <code>Partial EOF</code> record as a complete parameter decode. The status is intentionally preserved so an examiner can distinguish decoded fields from bytes that still require reverse engineering.</p>
+<hr id="1427"/>
+<h1 id="troubleshooting">Troubleshooting</h1>
+<h2 id="1431">OneDrive logs menu is disabled</h2>
+<p id="1433">Open <strong>Options &gt; Preferences</strong> and enable <strong>Enable ODL log parsing</strong>, then save Preferences.</p>
+<h2 id="1435">Log Entries is empty for a selected file</h2>
+<p id="1437">Check that:</p>
+<ol id="1439">
+<li>ODL logs are loaded;</li>
+<li id="1440"><strong>Enable ODL log correlation</strong> is enabled;</li>
+<li id="1441">the selected file/folder has identifiers or values that can be correlated to available ODL records.</li>
+</ol>
+<p id="1443">Correlation is not guaranteed for every item.</p>
+<h2 id="1445">ODL parsing is slow</h2>
+<p id="1447">Try the default <code>Auto</code> settings first.</p>
+<p id="1449">If needed:</p>
+<ul id="1451">
+<li>confirm <strong>Workers</strong> is set to Auto or an appropriate explicit value;</li>
+<li id="1452">confirm <strong>Parallel</strong> is Auto or On;</li>
+<li id="1453">compare with Parallel Off when diagnosing a parser discrepancy;</li>
+<li id="1454">avoid verbose/debug logging unless needed because logging can add overhead.</li>
+</ul>
+<h2 id="1456">A CStruct record contains <code>RAW_REMAINDER_HEX</code></h2>
+<p id="1458">This does not necessarily indicate a parser failure.</p>
+<p id="1460">Read <code>Schema_Match</code>:</p>
+<ul id="1462">
+<li><code>Partial schema</code> means the structure parsed successfully but extra bytes remained;</li>
+<li id="1463"><code>Partial EOF</code> means the structure ran out of payload bytes and ODE recovered completed fields before the failure.</li>
+</ul>
+<p id="1465">Double-click <code>RAW_REMAINDER_HEX</code> to inspect the undecoded bytes.</p>
+<h2 id="1467">A Log cell looks truncated</h2>
+<p id="1469">The table intentionally limits long rendered cell text for performance. The underlying DataFrame keeps the full value. Double-click the cell to open the full cell-content viewer.</p>
+<h2 id="1471">Theme changes do not look correct</h2>
+<p id="1473">The current build refreshes ttk widgets and PandasTable cells/headers live. If a third-party or stale build does not update correctly:</p>
+<ol id="1475">
+<li>confirm you are running the intended executable/source tree;</li>
+<li id="1476">restart ODE after replacing modules;</li>
+<li id="1477">verify that no stale source copy is being imported from another environment.</li>
+</ol>
+<h2 id="1479">Search returns a FileUsageSync or thumbnail result</h2>
+<p id="1481">Auxiliary results may navigate to a OneDrive item or to the native FileUsage/thumbnail view. Correlation uses stable identifiers first and falls back to path/name relationships when needed.</p>
+<h2 id="1483">Project save appears slow</h2>
+<p id="1485">Large projects can contain extensive tree, log, FileUsage, thumbnail, and image data. The current project saver performs a cooperative GUI snapshot followed by background serialization. Watch the progress/status area and allow the save to complete.</p>
+<h2 id="1487">Need to report an error</h2>
+<p id="1489">Useful items to provide include:</p>
+<ul id="1491">
+<li>OneDriveExplorer version;</li>
+<li id="1492">the generated <code>ODE_error_*.log</code>, if present;</li>
+<li id="1493">an exported Messages log;</li>
+<li id="1494">CLI <code>--debug</code> log, when applicable;</li>
+<li id="1495">artifact type and OneDrive version;</li>
+<li id="1496">exact steps used to reproduce the issue.</li>
+</ul>
+<hr id="1498"/>
+<h1 id="keyboard-shortcuts">Keyboard shortcuts</h1>
+<div class="table-wrap"><table id="1502">
+<thead>
+<tr>
+<th>Shortcut</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr id="1504">
+<td><code>Ctrl+O</code></td>
+<td>Open/load OneDrive profile</td>
+</tr>
+<tr id="1505">
+<td><code>Ctrl+M</code></td>
+<td>Open Messages</td>
+</tr>
+<tr id="1506">
+<td><code>Alt+0</code></td>
+<td>Unload/clear OneDrive metadata</td>
+</tr>
+<tr id="1507">
+<td><code>Alt+2</code></td>
+<td>Load project</td>
+</tr>
+<tr id="1508">
+<td><code>Alt+S</code></td>
+<td>Save current project when a project/save target is active</td>
+</tr>
+<tr id="1509">
+<td><code>Alt+Down</code></td>
+<td>Expand folders for the selected navigation-tree item</td>
+</tr>
+<tr id="1510">
+<td><code>Alt+Up</code></td>
+<td>Collapse folders for the selected navigation-tree item</td>
+</tr>
+<tr id="1511">
+<td><code>Enter</code> in main search</td>
+<td>Run global search</td>
+</tr>
+<tr id="1512">
+<td><code>Enter</code> in Log quick Filter</td>
+<td>Apply quick filter</td>
+</tr>
+<tr id="1513">
+<td><code>Escape</code> in Log quick Filter</td>
+<td>Clear quick filter</td>
+</tr>
+<tr id="1514">
+<td><code>Enter</code> in column filter popup</td>
+<td>Apply the active Values/Text Filters tab</td>
+</tr>
+<tr id="1515">
+<td><code>Escape</code> in column filter popup</td>
+<td>Close the popup</td>
+</tr>
+<tr id="1516">
+<td><code>Escape</code> in Filter Editor</td>
+<td>Cancel/close the editor</td>
+</tr>
+<tr id="1517">
+<td><code>+</code> / <code>=</code> in Thumbnail Viewer</td>
+<td>Zoom in</td>
+</tr>
+<tr id="1518">
+<td><code>-</code> in Thumbnail Viewer</td>
+<td>Zoom out</td>
+</tr>
+<tr id="1519">
+<td><code>0</code> in Thumbnail Viewer</td>
+<td>Reset to 100%</td>
+</tr>
+</tbody>
+</table></div>
+<hr id="1521"/>
+<h1 id="credits">Credits</h1>
+<h2 id="1525">Author / Maintainer</h2>
+<ul id="1527">
+<li><strong>Brian Maloney</strong> — OneDriveExplorer project author and maintainer<br/>
+GitHub: <a href="https://github.com/Beercow">https://github.com/Beercow</a></li>
+</ul>
+<h2 id="1530">ODL research / parser foundation</h2>
+<ul id="1532">
+<li><strong>Yogesh Khatri</strong> — OneDrive ODL parsing research and implementation that forms an important foundation for OneDriveExplorer's ODL parser<br/>
+GitHub: <a href="https://github.com/ydkhatri/OneDrive">https://github.com/ydkhatri/OneDrive</a></li>
+</ul>
+<h2 id="1535">Development assistance</h2>
+<ul id="1537">
+<li><strong>OpenAI ChatGPT (GPT-5.6 Sol)</strong> — used collaboratively during the 2026 development cycle for code review, refactoring, architecture design, debugging, testing, documentation, ODL/CStruct recovery work, log-filter design, PandasTable integration, and codebase cleanup assistance.</li>
+</ul>
+<p id="1539">All final design decisions, integration choices, testing, releases, and project ownership remain with the OneDriveExplorer maintainer.</p>
+</body>
+</html>

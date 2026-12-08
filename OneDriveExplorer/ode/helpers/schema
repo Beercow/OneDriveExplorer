@@ -1,4 +1,4 @@
-# cstruct schema version 2.0
+# cstruct schema version 2.1
 cstruct = {
     'Description': {
         'required': True,
@@ -31,9 +31,16 @@ cstruct = {
                     'required': True,
                     'type': 'string'
                 },
-                'Flags': {
+                'Event_ID': {
                     'required': True,
-                    'type': 'list'
+                    'nullable': True,
+                    'type': ['integer', 'string']
+                },
+                'Provider_GUID': {
+                    'required': False,
+                    'nullable': True,
+                    'type': 'string',
+                    'regex': r'^(?i:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'
                 },
                 'Function': {
                     'required': True,
@@ -49,7 +56,7 @@ cstruct = {
     }
 }
 
-# menu_data schema version 2.3
+# menu_data schema version 2.4
 menu_data = {
     'theme': {
         'required': True,
@@ -90,6 +97,16 @@ menu_data = {
     'odl_save': {
         'required': True,
         'type': 'boolean'
+    },
+    'odl_workers': {
+        'required': True,
+        'type': 'integer',
+        'min': 0
+    },
+    'odl_parallel': {
+        'required': True,
+        'type': 'string',
+        'allowed': ['auto', 'on', 'off']
     },
     'legacy': {
         'required': True,

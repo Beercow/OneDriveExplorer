@@ -67,11 +67,11 @@ def print_csv(df, rbin_df, name, csv_path, comment, fus, odt):
     if not df.empty:
         with open(csv_path + '/' + csv_file, 'w', encoding='utf-8', newline='') as f:
             f.write(f'#{comment}\n')  # Add your comment here
-            df.to_csv(f, index=False, encoding='utf-8')
+            df.to_csv(f, index=False, escapechar="\\", encoding='utf-8')
 
     if not fus.empty:
         with open(csv_path + '/' + fus_file, 'w', encoding='utf-8', newline='') as f:
-            fus.to_csv(f, index=False, encoding='utf-8')
+            fus.to_csv(f, index=False,  encoding='utf-8')
 
     if not odt.empty:
         odt_copy = odt.copy()

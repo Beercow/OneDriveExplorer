@@ -25,13 +25,14 @@
 import os
 import hashlib
 import logging
+import time
 import pandas as pd
 from Registry import Registry
-import ode.parsers.recbin
+from .recbin import DeleteProcessor
 
 log = logging.getLogger(__name__)
 
-find_deleted = ode.parsers.recbin.DeleteProcessor()
+find_deleted = DeleteProcessor()
 
 
 class OneDriveParser:
@@ -55,7 +56,20 @@ class OneDriveParser:
             return ''
 
     def parse_reg(self, reghive, account, df):
-        reg_handle = Registry.Registry(reghive)
+        started = time.perf_counter()
+        if hasattr(reghive, "source"):
+            source = getattr(reghive, "source", "live-registry")
+        elif hasattr(reghive, "read"):
+            source = "NTUSER.DAT-memory"
+        else:
+            source = str(reghive)
+        log.info(
+            "NTUSER: registry correlation started account=%s source=%s rows=%d",
+            account,
+            source,
+            len(df),
+        )
+        reg_handle = reghive if hasattr(reghive, "open") else Registry.Registry(reghive)
         int_keys = reg_handle.open('SOFTWARE\\SyncEngines\\Providers\\OneDrive')
         od_keys = reg_handle.open(f'SOFTWARE\\Microsoft\\OneDrive\\Accounts\\{account}\\Tenants')
         ac_keys = reg_handle.open('SOFTWARE\\Microsoft\\OneDrive\\Accounts')
@@ -75,6 +89,12 @@ class OneDriveParser:
         except Exception:
             pass
 
+        log.info(
+            "NTUSER: registry correlation completed account=%s source=%s elapsed=%.3fs",
+            account,
+            source,
+            time.perf_counter() - started,
+        )
         return df, od_keys
 
     def find_parent(self, x, id_name_dict, parent_dict):
@@ -230,7 +250,7 @@ class OneDriveParser:
         return cache
 
     # Generate scopeID list instead of passing
-    def parse_onedrive(self, od_settings, file_path, reghive=False, recbin=False, od_list_sync=False, od_fod=False, gui=False, pb=False, value_label=False):
+    def parse_onedrive(self, od_settings, file_path, reghive=False, recbin=False, od_list_sync=False, od_fod=False, gui=False, pb=False, value_label=False, progress_callback=None):
         online_cache = {}
 
         if isinstance(file_path, list):
@@ -246,7 +266,7 @@ class OneDriveParser:
             filename = ['SyncEngineDatabase.db', 'SafeDelete.db']
             h = []
             for f in filename:
-                h.append(self.hash_file(f'{file_path}\{f}'))
+                h.append(self.hash_file(os.path.join(file_path, f)))
             hash = h
         else:
             directory, filename = os.path.split(file_path)
@@ -271,7 +291,9 @@ class OneDriveParser:
                 try:
                     od_settings.df, od_keys = self.parse_reg(reghive, od_settings.account, od_settings.df)
 
-                    if gui:
+                    if progress_callback is not None:
+                        progress_callback(None, None, 'Building folder list. Please wait....')
+                    elif gui and pb is not False and value_label is not False:
                         pb.stop()
                         pb.configure(mode='indeterminate')
                         value_label['text'] = 'Building folder list. Please wait....'
@@ -279,7 +301,7 @@ class OneDriveParser:
 
                 except Exception as e:
                     reghive = False
-                    log.warning(f'Unable to read registry hive! {e}')
+                    log.warning('NTUSER: registry correlation failed account=%s error=%s', od_settings.account, e)
                     pass
 
             try:
@@ -312,7 +334,7 @@ class OneDriveParser:
                     od_settings.rbin_df.at[index, 'Path'] = parent_resource_dict[parent_resource_id]
 
             if reghive and recbin:
-                rbin = find_deleted.find_deleted(recbin, od_keys, od_settings.localHashAlgorithm, od_settings.rbin_df, gui=gui, pb=pb, value_label=value_label)
+                rbin = find_deleted.find_deleted(recbin, od_keys, od_settings.localHashAlgorithm, od_settings.rbin_df, gui=gui, pb=pb, value_label=value_label, progress_callback=progress_callback)
                 lrbin_df = pd.DataFrame.from_records(rbin)
                 od_settings.rbin_df = pd.concat([od_settings.rbin_df, lrbin_df], ignore_index=True, axis=0)
 

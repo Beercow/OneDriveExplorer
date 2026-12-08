@@ -1,877 +1,1544 @@
-# OneDriveExplorer
+# OneDriveExplorer User Manual
+ 
+**Manual revision:** Rev. 9  
+**Manual revision date:** 2026-11-18  
+**Author / Maintainer:** Brian Maloney  
+
+## Revision history
+
+| Date | Revision | Notes |
+| --- | ---: | --- |
+| 2022-11-08 | 1 | Initial manual release |
+| 2022-12-07 | 2 | Updated for v2022.12.08 |
+| 2023-03-10 | 3 | Updated for v2023.03.10 |
+| 2023-05-05 | 4 | Updated for v2023.05.05 |
+| 2023-09-07 | 5 | Updated for v2023.09.07 |
+| 2023-12-13 | 6 | Updated for v2023.12.13 |
+| 2024-10-31 | 7 | Updated for v2024.11.01 |
+| 2025-05-13 | 8 | Updated for v2025.05.13 |
+| 2026-11-18 | 9 | Rewritten for the current development build, including current SQLite support, FileUsageSync, thumbnails, project improvements, ODL/CStruct recovery, structured log filters, PandasTable theming, and the current CLI |
+
+---
+
+## Table of contents
+
+1. [Introduction](#introduction)
+2. [Supported evidence](#supported-evidence)
+3. [Common artifact locations](#common-artifact-locations)
+4. [Starting OneDriveExplorer](#starting-onedriveexplorer)
+5. [GUI overview](#gui-overview)
+6. [Main menus](#main-menus)
+7. [Preferences](#preferences)
+8. [Loading evidence](#loading-evidence)
+9. [Using the OneDrive Folders view](#using-the-onedrive-folders-view)
+10. [Search](#search)
+11. [File and folder details](#file-and-folder-details)
+12. [OneDrive ODL logs](#onedrive-odl-logs)
+13. [Filtering ODL log tabs](#filtering-odl-log-tabs)
+14. [ODL CStruct parsing and recovery](#odl-cstruct-parsing-and-recovery)
+16. [FileUsageSync data views](#fileusagesync-data-views)
+17. [Thumbnail data](#thumbnail-data)
+18. [Projects](#projects)
+19. [Messages and diagnostics](#messages-and-diagnostics)
+20. [CStruct browser](#cstruct-browser)
+21. [Themes and fonts](#themes-and-fonts)
+22. [Exporting data](#exporting-data)
+23. [Command-line usage](#command-line-usage)
+24. [Forensic-use notes](#forensic-use-notes)
+25. [Troubleshooting](#troubleshooting)
+26. [Keyboard shortcuts](#keyboard-shortcuts)
+27. [Credits](#credits)
+
+---
+
+# Introduction
+
+OneDriveExplorer is a digital-forensics tool for reconstructing and examining Microsoft OneDrive data from local client artifacts. It is available as both a Windows GUI and a command-line application.
+
+The application can combine information from legacy \<UserCid>.dat files, current OneDrive SQLite databases, OneDrive ODL diagnostic logs, registry data, $Recycle.Bin, FileUsageSync data, thumbnail databases, and other OneDrive client artifacts. The GUI presents this information in an Explorer-style interface with search, correlation, filtering, project persistence, and additional activity-oriented views.
+
+OneDriveExplorer is designed for forensic examination. It does not require the original OneDrive account to be online in order to examine local artifacts.
+
+![](./Images/OneDriveExplorer_Interface.png)
+
+---
+
+## Major capabilities
+
+OneDriveExplorer can:
+
+- reconstruct OneDrive folder/file structures from legacy DAT and current SQLite artifacts;
+- parse Personal and Business profiles;
+- correlate mount-point information from `NTUSER.DAT`;
+- correlate deleted items from `$Recycle.Bin`;
+- parse OneDrive ODL logs (`.odl`, `.odlgz`, `.odlsent`, and `.aodl`);
+- deobfuscate supported ODL content when OneDrive map/keystore material is available;
+- decode ODL parameters with CStruct definitions;
+- preserve fields recovered before an ODL CStruct EOF condition;
+- identify successful CStruct parses that leave unparsed data;
+- expose unparsed bytes in a formatted `RAW_REMAINDER_HEX` view;
+- parse ListSync, Files On-Demand, FileUsageSync, and thumbnail databases;
+- show FileUsageSync-derived Email, Meeting, Events, Chat, Notes, and SharePoint views;
+- search across OneDrive data, FileUsageSync data, and thumbnail metadata;
+- correlate auxiliary search results back to the native OneDrive item when possible;
+- save and reopen projects without reparsing the original source artifacts;
+- export data to CSV, JSON, HTML, PNG, and PDF where supported by the active view;
+- apply theme-aware fonts and `ttkthemes` skins throughout the GUI, including PandasTable-based ODL log tabs.
 
-![](.\manual\ode.png)
+---
 
-**Revision history**  
-2022-11-08 Rev. 1 - Initial Release  
-2022-12-07 Rev. 2 - Updated for v2022.12.08  
-2023-03-10 Rev. 3 - Updated for v2023.03.10  
-2023-05-05 Rev. 4 - Updated for v2023.05.05  
-2023-09-07 Rev. 5 - Updated for v2023.09.07  
-2023-12-13 Rev. 6 - Updated for v2023.12.13  
-2024-10-31 Rev. 7 - Updated for v2024.11.01
-2025-05-13 Rev. 8 - Updated for v2025.05.13
+# Supported evidence
 
-## OneDriveExplorer GUI Introduction
-OneDriveExplorer GUI is used to view the contents of \<UserCid>.dat files. It can load multiple settings, logs, and $Recycle.bin files at once. Search across all settings files, view OneDrive logs and much more.
-## Getting Started
-After starting OneDriveExplorer, the OneDrive data view is displayed.
+The current build supports the following major artifacts.
 
-![](.\manual\startup.png)
+| Artifact | Typical use in OneDriveExplorer |
+| --- | --- |
+| `<UserCid>.dat` / `<UserCid>.dat.previous` | Legacy OneDrive metadata and folder reconstruction |
+| `SyncEngineDatabase.db` | Current OneDrive sync metadata |
+| `SafeDelete.db` | OneDrive deletion metadata |
+| `Microsoft.ListSync.db` | SharePoint/ListSync metadata |
+| `Microsoft.FilesOnDemand.db` | Files On-Demand metadata |
+| `Microsoft.FileUsageSync.db` | Recent/file-usage and sharing/activity data |
+| `Microsoft.ListSync.Thumbnails.db` | Thumbnail metadata and embedded thumbnail images |
+| `NTUSER.DAT` | OneDrive mount-point and account correlation |
+| `$Recycle.Bin` | Deleted-file/folder correlation |
+| `.odl`, `.odlgz`, `.odlsent`, `.aodl` | OneDrive diagnostic logs |
+| `ObfuscationStringMap.txt` | ODL deobfuscation support when available |
+| `general.keystore` | ODL deobfuscation support when available |
+| `vault.keystore` | Additional OneDrive/Vault ODL deobfuscation support when available |
 
-Settings for themes, fonts, logs, output to csv, json, html are saved and reloaded between program executions. You can reset these options by deleting the ode.settings file.
+The exact databases present depend on the OneDrive version, account type, enabled features, and operating-system state. Not every profile will contain every artifact.
 
-### OneDrive Data View sections
-There are five sections to the main interface.
+![](./Images/profile.png)
 
-#### Navigation Pane
-On the left-hand side of the window is the navigation pane. This pane displays the \<UserCid>.dat and SQLite files that have been loaded and the folder structure of OneDrive. Once a \<UserCid>.dat and/or SQLite file has been loaded and a folder has been selected, a context menu is available by right clicking on the folder. Context menu options will be discussed later.
+---
 
-#### File/Folder Pane
-The file/folder pane shows the contents of the folder selected in the navigation pane along with it's OneDrive status. Once a file/folder has been loaded and a folder has been selected, a context menu is available by right clicking on the file/folder. Context menu options will be discussed later.
+# Common artifact locations
 
-##### Status
-File folder status is a s follows:  
-![](.\Manual\blog2.png)
+## Windows
 
-<span style="color:red">*Note: Not Synced and Not Linked do not exist on the endpoint. These are artifacts of syncing and linking libraries.</span>
+Common OneDrive settings folders include:
 
-#### Details
-The Details pane shows detailed information about the folder/file selected. Information includes name, type, path, parentid, driveitemid, etag, and number of children.
+```text
+%LOCALAPPDATA%\Microsoft\OneDrive\settings\Personal
+%LOCALAPPDATA%\Microsoft\OneDrive\settings\Business1
+...
+%LOCALAPPDATA%\Microsoft\OneDrive\settings\Business9
+```
 
-#### Log Entries
-The Log Entries pane shows related logs to the folder/file selected. This will only be populated if the OneDrive logs are parsed along with the \<UserCid>.dat/SQLite file. This will be discussed in more detail.
+Common OneDrive log folders include:
 
-#### Status bar
-Across the bottom of the interface is a status bar as seen below.
+```text
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Personal
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Business1
+...
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Business9
+```
 
-![](.\manual\status.png)
+ListSync-related databases are generally found beneath OneDrive/ListSync directories under the user's local application data. The precise path can vary by OneDrive version and account.
 
-The status bar contains a progress bar for the current running job and the total number of messages available on the Message form.  
-Double clicking on the Total messages counter will show the Messages form. I there are any errors in the Messages form, the background will be yellow. If there are any errors, the background will be red. When the Messages form is viewed, the background will change back to the default color.
+Other useful sources include:
 
-### Main Menu
-The main menu contains options for loading \<UserCid>.dat files, preferences, themes, etc. Many of the menu items have shortcut keys. Pressing the keys shown by a menu item will activate the menu item.  
-The next sections below will detail the submenus.
+```text
+%USERPROFILE%\NTUSER.DAT
+%SystemDrive%\$Recycle.Bin
+```
 
-#### File
-The File menu contains options for loading OneDrive settings files and exporting.
+## macOS acquisition sources
 
-![](.\manual\file_menu.png)
+OneDrive artifacts may also be acquired from macOS locations such as:
 
-* Live system: Preforms a scan of the live system and loads any OneDrive information found. *Must be run as Administrator.
-* OneDrive settings: Allows for loading/unloading OneDrive settings files. OneDrive settings will be discussed below.
-* OneDrive logs: Allows for loading/unloading OneDrive ODL logs.
-* Project: Allows for loading/saving of projects. Projects will be discussed below.
-* Export 'OneDrive Folders': Exports what is shown in the OneDrive Folders tab.  
-As an example, if the OneDrive Folders tab looks like this:
+```text
+/Users/<username>/Library/Application Support/OneDrive
+/Users/<username>/Library/Logs/OneDrive
+```
 
-![](.\manual\onedrive_folders.png)
+OneDriveExplorer itself is Windows-focused and portions of the GUI use Windows-specific APIs. macOS paths above are acquisition locations, not a statement that the GUI runs natively on macOS.
 
-Exporting to PDF would generate a PDF file that contains the following:
+---
 
-![](.\manual\onedrive_folders2.png)
+# Starting OneDriveExplorer
 
-This can be useful for adding to reports or other documentation.
+## Prebuilt executable
 
-#### Options
-The Options menu contains items for the look and feel and preferences of OneDriveExplorer.
+For most users, the prebuilt Windows executable from the OneDriveExplorer GitHub Releases page is the easiest way to run the application.
 
-![](.\manual\options_menu.png)
+## Running from source
 
-* Font: Change the font type, style, and size. Applies to the Details, Log entries, and Log tabs.
-* Skins: Change the overall look of OneDriveExplorer.
-* Sync with Github: Downloads the latest Cstructs from https://github.com/Beercow/ODEFiles
-* Preferences: Program options such as auto save, disabling the user hive dialog, and ODL settings.  
+From a source checkout:
 
-The Preferences dialog allows you to change various OneDriveExplorer settings as seen below.
+```powershell
+git clone https://github.com/Beercow/OneDriveExplorer.git
+cd OneDriveExplorer\OneDriveExplorer
+python -m pip install -r requirements.txt
+python OneDriveExplorer_GUI.py
+```
 
-![](.\manual\preferences.png)
+To display command-line options:
 
-#### View
-The View menu contains two options: Messages and CStructs.
+```powershell
+python OneDriveExplorer.py -h
+```
 
-![](.\manual\view.png)
+Some packages, including `pytsk3` and `quickxorhash`, may require build tooling when installed from source.
 
-##### Messages
-Messages toggles the visibility of the Messages window. The messages window displays status messages on the parsing process. The total number of messages is also shown on the main window's bottom status bar to the far right. Double clicking the message count will also show the Messages window.
+## Settings file
 
-![](.\manual\messages.png)
+GUI preferences are stored in `ode.settings`. Existing settings are merged with new defaults when new preference fields are introduced.
 
-As mentioned above, the background of the messages count will be yellow if a warning message exists and red if an error message exists. The background will return to default when the Messages window is shown.  
-The Messages window contains two options. One for clearing the messages and the other to export the messages. Exporting the messages can be useful for troubleshooting the application.
+If the settings file becomes invalid or you intentionally want to reset the GUI to defaults, close OneDriveExplorer and remove or rename `ode.settings`. A new file will be created on the next launch.
 
-![](.\manual\messages_number.png)
+The current defaults include:
 
-##### CStructs
-The CStructs option displays a list of available cstructs for a given code file. Details include author, functions, and description. CStructs will be discussed in more detail in a dedicated section of this manual.
+- `vista` theme;
+- automatic JSON/CSV/HTML saving disabled;
+- ODL parsing disabled;
+- ODL correlation disabled;
+- ODL automatic saving disabled;
+- ODL workers set to Auto;
+- ODL parallel mode set to Auto;
+- legacy DAT parser disabled;
+- Date Created, Date Accessed, Date Modified, and Size columns enabled.
 
-#### Help
-The help menu contains two options: Quick help and About.
+---
 
-## Using OneDriveExplorer
-### Loading data
-Loading data in OneDriveExplorer can happen in multiple ways. This includes Live system, \<UserCid>.dat files, ODL logs, output from command line runs, projects, etc. The following sections will walk through loading data in OneDriveExplorer.
+# GUI overview
 
-#### Live system
-*Note: OneDriveExplorer must be run as an administrator of this option to be enabled.  
-Live system scans the current system looking for \<UserCid>.dat/SQLite, NTUSER.dat, $Recycle.Bin, and OneDrive logs (if log parsing is enabled). Information will be parsed and loaded into OneDriveExplorer.
+After OneDriveExplorer starts, the main OneDrive data view is displayed.
 
-![](.\manual\live.png)
+![](./Images/startup.png)
 
-#### OneDrive metadata
-OneDrive metadat contains three options for loading a user's profile, individual files, or saved data from OneDriveExplorer.
+## Data-view selector
 
-![](.\manual\odsettings.png)
+A vertical selector is displayed on the left side of the main window. Depending on loaded data, it can enable the following views:
 
-##### Profile
-Use this option to load a user's OneDrive profile. Default location is *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\\*. Once the folder is selected, OneDriveExplorer will prompt to load a User Hive and the $Recycle.Bin folder.
+- **OneDrive**
+- **Email**
+- **Meeting**
+- **Events**
+- **Chat**
+- **Notes**
+- **SharePoint**
 
-![](.\manual\userhive.png)
+Views are enabled only when supporting data is available. The activity-oriented views are primarily populated from FileUsageSync/ListSync-related data.
 
-![](.\manual\recbin.png)
+## OneDrive Folders tab
 
-You can bypass these dialogs in one of two ways:
-* Holding down SHIFT when loading \<UserCid>.dat
-* In the Preferences dialog
+The `OneDrive Folders` tab is the main Explorer-style forensic view. It contains the OneDrive folder hierarchy, file/folder contents, details, and related ODL information.
 
-![](.\manual\preferences1.png)
+### Navigation pane
 
-##### Load Individual Files
-Use this option to loose or individual OneDrive metadata files. When selected, OneDriveExplorer will present options for metadata files to load.
+The navigation pane displays loaded OneDrive data sources and their reconstructed folder hierarchies. Expand folders with the disclosure arrow or by double-clicking where appropriate.
 
-![](.\manual\loose.png)
+A right-click context menu is available for loaded tree items.
 
-Default location for metadata files:  
-**\<userCid>.dat**: *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\settings\\<Personal\Business[1-9]>*  
-**SyncEngineDatabase.db**: *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\settings\\<Personal\Business[1-2]>*  
-**SafeDelete.db**: *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\settings\\<Personal\Business[1-9]>*  
-**Microsoft.ListSync.db**: *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\ListSync\Business1[1-9]\settings\\<Personal\Business[1-9]>*  
-**Microsoft.FileUsageSync.db**: *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\ListSync\Business1[1-9]\settings\\<Personal\Business[1-9]>*  
-**NTUSER.DAT**: *%USERPROFILE%*  
-**$Recycle.Bin**: *%SystemDrive%*
+### File/folder pane
 
-##### Import Saved data
-Import Saved Data has two options. Import JSON and Import CSV.
+The middle file/folder pane shows the children of the selected folder. It can include status icons and optional columns such as:
 
-![](.\manual\import_saved_data.png) 
+- Date created
+- Date accessed
+- Date modified
+- Size
 
-###### Import JSON
-Import JSON allows for loading a previously saved JSON file from the command line or GUI application.
+The availability and meaning of timestamps depend on the OneDrive artifact/version that supplied the record.
 
-###### Import CSV
-Import CSV allows for loading a previously saved CSV file from the command line or GUI application.
+### Details pane
 
-![](.\manual\import_csv.png)
+The Details area presents information for the selected file or folder. Additional tabs appear only when corresponding metadata exists.
 
-#### OneDrive logs
-*Note: This option is only available if enabled in the Preferences dialog.  
-OneDrive logs contains two options for loading ODL data: Load ODL logs and Import csv. OneDrive logs will be discussed later. 
+### Log Entries pane
 
-![](.\manual\odlogs.png)
+When ODL parsing and ODL correlation are enabled, selecting a file/folder can populate related ODL records in the `Log Entries` area.
 
-##### Load ODL logs
-Use this option to load OneDrive log files. The default location is *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\logs\\<Personal\Business>*. If the *ObfuscationStringMap.txt* or *general.keystor* file is found, it will be used to automatically deobfuscate the logs.
+Correlation is intended to surface useful related records; it should not be interpreted as proof that every log entry associated with an item has been identified.
 
-##### Import CSV
-Import CSV allows for loading a previously saved CSV file from the command line or GUI application.
+### Status bar
 
-#### Projects
-Projects allow you to load one or more \<UserCid>.dat and log files; save the currently loaded \<UserCid>.dat and log files. This allows for quickly loading the same \<UserCid>.dat and log files for a particular case versus loading the files individually. Projects are saved with a *.ode_proj* extension.
+The bottom status bar shows progress/status information and the current application message count.
 
-### Selecting columns
-Columns can be added or removed by right clicking the column header in the file/folder pane. Columns that can be selected include Date Created, Date Accessed, Date Modified, and Size. The version of ONeDrive determines if this data will be available.
+The message indicator can change appearance when warnings or errors are present. Double-click the message count to open the Messages window.
 
-![](.\manual\columns.png)
+![](./Images/status.png)
 
-### Selecting Folders/Files
-Selecting Folders/Files in OneDriveExplorer works much the same as it does in Windows Explorer. Clicking the small arrow to the left of the folder or double clicking the folder will expand that folder.
+---
 
-### Finding Folders/Files
-The top of the OneDrive Folders tab contains a simple entry box to enter text to find. If the text is found, the Folders/Files will be populated in the middle pane.
+# Main menus
 
-![](.\manual\find.png)
+## File menu
 
-### Folders/Files context menu
-The context menu changes dynamically depending on what you right click on. Most common functions are copy Name, Path, Details, or Log Entries. Folder entries allow for expanding and collapsing the tree structure. Top level entries have the option to unload the entire OneDrive folder structure.
+The File menu provides evidence-loading, project, export, and exit actions.
 
-![](.\manual\context.png)
+![](./Images/file_menu.png)
 
-### File/Folder Details Pane
-When a Folder/File is selected, the Details pane is populated with various data about the selection. There can be up to four tabs with different information about the file/folder.
+### Live system
 
-![](.\manual\details.png)
+`Live system` scans the selected/current live-system context for OneDrive artifacts such as DAT/SQLite metadata, `NTUSER.DAT`, `$Recycle.Bin`, and ODL logs when ODL parsing is enabled.
 
-**<u>These include:</u>**
-* **Details**: Basic details for the file/folder
-  * Name: Name of the Folder/File
-  * Path: Full path to Folder/File
-  * Size: Size of file
-  * Hash: Hash of file
-    * SHA1
-    * quickXor
-  * parentResourceID: Specifies the identifier of the parent item
-  * resourceID: Represents a file/folder stored in OneDrive
-  * eTag: ETag for the entire item (metadata + content)  
-<br>
-* **Metadata**: Additional metadata about the file if available
-  * resourceID: Represents a file/folder stored in OneDrive
-  * fileName: Name of file
-  * spoCompositeID: A unique ID that is a composite of the following values:
-    * siteID
-    * webID
-    * listID
-  * createdBy: User that created the file
-  * modified by: Last user to modify file
-  * fileExtension: The extension of the file
-  * lastWriteCount: Number indicating order files were written to  
-<br>
-* **MetadataJSON**: Contains information related to image, audio, and video files  
-<br>
-* **filePolicies**: Contains information about the policies applied to the file in OneDrive
+The GUI disables this option when OneDriveExplorer is not running with administrative rights.
 
-### OneDrive Logs
-OneDrive logs are stored as binary files with extensions .odl, .odlgz, .odlsent and .aold usually found in the following location: *%USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\logs\\<Personal\Business>*. When loaded, new tabs will be populated with the logs for each user next to the OneDrive Folders tab.
+### OneDrive metadata
 
-![](.\manual\logs.png)
+The `OneDrive metadata` submenu contains:
 
-Selecting one of these tabs will bring up the logs for that user. From the log tab, you can sort columns and pop out individual cells.  
-From the OneDrive Folders tab, selecting a file/folder will populate the Log Entries tab with some, not all, of the logs associated with the file/folder. This can be useful to see what activities have taken place on the file/folder.
+- **Profile** — load a OneDrive profile as a unit;
+- **Load Individual Files** — select individual supported artifacts;
+- **Import Saved Data** — import saved JSON or CSV results;
+- **Unload all files** — remove loaded OneDrive metadata from the current session.
 
-![](.\manual\logs2.png)
+### OneDrive logs
 
-### Email Data View sections
-There are three sections to the Email data view.
+The `OneDrive logs` submenu contains:
 
-![](.\manual\email.png)
+- **Load ODL logs**
+- **Import CSV**
+- **Unload all ODL logs**
 
-#### Email List
-List of emails and dates that are contained in the OneDrive metadata.
+This menu is enabled only when **Enable ODL log parsing** is enabled in Preferences.
 
-#### Email Information
-Information on the selected email such as: Subject, ConversationId, From, To, Date, and File Name.
+### Project
 
-#### File data
-This section contains information on the file being shared in the email.
+The `Project` submenu contains:
 
-### Meeting Data View sections
-There are four sections to the Meeting data view.
+- **Load**
+- **Save**
+- **SaveAs**
+- **Unload**
 
-![](.\manual\meeting.png)
+Projects are discussed later in this manual.
 
-#### Meeting List
-List of meetings that are contained in the OneDrive metadata.
+### Export 'OneDrive Folders'
 
-#### Meeting Information
-Information on the selected meeting such as: Title, ICalUid, ConversationId, MeetingStartTime, isRecurring, File Name, File Share Data.
+The active OneDrive Folders tree can be exported as:
 
-#### File data
-This section contains information on the file being shared in the meeting.
+- PNG
+- PDF
 
-#### Participant List
-List of participants in the meeting.
+This is useful for reports and documentation when a visual representation of the reconstructed hierarchy is needed.
 
-### Event Data View sections
-There are four sections to the Event data view.
+### Exit
 
-![](.\manual\event.png)
+Closes OneDriveExplorer through the normal quit workflow.
 
-#### Event List
-List of events that are contained in the OneDrive metadata.
+## Options menu
 
-#### Event Information
-Information on the selected event such as: Title, ICalUid, ConversationId, MeetingStartTime, isRecurring, File Name, File Share Data.
+![](./Images/options_menu.png)
 
-#### File data
-This section contains information on the file being shared in the event.
+### Font
 
-#### Participant List
-List of participants in the event.
+Opens the Tk font chooser. Font changes are applied live to relevant GUI areas, including details, log views, and other supported widgets.
 
-### Chat Data View sections
-There are three sections to the Chat data view.
+### Skins
 
-![](.\manual\chat.png)
+Displays available `ttkthemes` skins. Changing skins updates ttk controls and the custom PandasTable color bridge used by ODL log tabs.
 
-#### Chat List
-List of Teams chats that are contained in the OneDrive metadata.
+### Sync with Github
 
-#### File data
-This section contains information on the file being shared in the Teams chat.
+Downloads the latest OneDriveExplorer CStruct definitions from the ODEFiles repository.
 
-#### Participant List
-List of participants in the Teams Chat.
+### Preferences
 
-### Note Data View sections
-There are three sections to the Note data view. These are Teams chats that are with the user only.
+Opens application preferences, including automatic output, ODL parsing/correlation, ODL performance settings, and legacy parser behavior.
 
-![](.\manual\note.png)
+## View menu
 
-#### Note List
-List of Teams chats that are contained in the OneDrive metadata.
+![](./Images/view.png)
 
-#### File data
-This section contains information on the file being shared in the Teams chat.
+### Messages
 
-#### Participant List
-List of participants in the Teams Chat.
-
-### SharePoint Data View sections
-There are three sections to the SharePoint data view. These are Teams chats that are with the user only.
-
-![](.\manual\sharepoint.png)
-
-#### SharePoint List
-List of SharePoint sites that are contained in the OneDrive metadata.
-
-#### SharePoint Shared files
-List of files shared with the user from SharePoint.
-
-#### File data
-This section contains information on the file being shared from SharePoint.
+Opens the Messages dialog, which contains parsing/application messages and export/clear controls.
 
 ### CStructs
-cstruct files provide a means to better parse ODL entries. The parameters of ODL entries consist of structured binary data and are parsed with a regex looking for ascii characters. cstruct files give us a means to define the structured data and extract it accordingly.
 
-CStructs live under the main OneDriveExplorer directory in a subdirectory called 'cstructs'. If you would like to load cstruct files from a different directory, use the --cstructs switch when starting OneDriveExplorer
+Opens the CStruct browser for reviewing loaded ODL CStruct definitions.
 
-> OneDriveExplorer.exe --cstructs <folder_path>
+## Help menu
 
-When OneDriveExplorer is started, it looks for all files matching that pattern in the cstructs folder. It then verifies that each file found is a valid cstruct file. IF it is, the cstruct is made available to OneDriveExplorer.
+The Help menu contains:
 
-To view all available cstructs, use the View | CStructs menu option. When this is selected the following dialog is displayed:
+- **Quick help**
+- **About**
 
-![](.\manual\cstructs.png)
+Quick help provides short usage reminders and a link to the full manual. About displays the application version and project information.
 
-To get additional details about the cstruct, click the Add'l Info button. The following dialog will be displayed:
+---
 
-![](.\manual\add_info.png)
+# Preferences
 
-# OneDriveExplorer
-## OneDriveExplorer Introduction
-OneDriveExplorer is a tool used to parse \<UserCid\>.dat files and reconstruct the folder structure of OneDrive. \<UserCid\>.dat files are commonly found at %USERPROFILE%\\%AppData%\Local\Microsoft\OneDrive\settings\\<Personal\Business>
+Open **Options > Preferences**.
 
-## Getting started
+![](./Images/preferences.png)
 
-Running OneDriveExplorer.exe without any arguments displays a list of command line options:
+## \<UserCid>.dat/SQLite output
 
-```
-usage: OneDriveExplorer.py [-h] [--LIVE LIVE] [--PROFILE PROFILE] [--SETTINGS_DAT SETTINGS_DAT]
-                           [--SYNC_ENGINE SYNC_ENGINE] [--SAFE_DEL SAFE_DEL] [--LIST_SYNC LIST_SYNC]
-                           [--FILE_USAGE_SYNC FILE_USAGE_SYNC] [--REG_HIVE REG_HIVE] [--RECYCLE_BIN RECYCLE_BIN]
-                           [--LOGS [LOGS]] [--output-dir OUTPUT_DIR] [--csv] [--html] [--json] [--pretty] [--clist]
-                           [--cstructs CSTRUCTS] [--sync] [--debug] [--guids]
+### Auto Save to JSON
 
-options:
-  -h, --help            show this help message and exit
-  --LIVE LIVE           Directory to recursively process, looking for <UserCid>.dat, NTUSER hive, $Recycle.Bin, and
-                        ODL logs. This mode is primarily used with KAPE.
-  --PROFILE PROFILE     Profile folder to process. Default location: %APPDATALOCAL%\Microsoft\OneDrive
-  --SETTINGS_DAT SETTINGS_DAT
-                        <UserCid>.dat file to be parsed
-  --SYNC_ENGINE SYNC_ENGINE
-                        SyncEngineDatabase.db file to load.
-  --SAFE_DEL SAFE_DEL   SafeDelete.db file to load.
-  --LIST_SYNC LIST_SYNC
-                        Microsoft.ListSync.db file to load.
-  --FILE_USAGE_SYNC FILE_USAGE_SYNC
-                        Microsoft.FileUsageSync.db file to load.
-  --REG_HIVE REG_HIVE   If a registry hive is provided then the mount points of the SyncEngines will be resolved.
-  --RECYCLE_BIN RECYCLE_BIN
-                        $Recycle.Bin folder to load.
-  --LOGS [LOGS]         Directory to recursively process for ODL logs.
-  --output-dir OUTPUT_DIR
-                        Directory to save results to. Be sure to include the full path in double quotes.
-  --csv                 Save CSV formatted results.
-  --html                Save html formatted results.
-  --json                Save json formatted results. Use --pretty for a more human readable layout.
-  --pretty              When exporting to json, use a more human readable layout. Default is FALSE
-  --clist               List available cstructs. Defaults to 'cstructs' folder where program was executed. Use
-                        --cstructs for different cstruct folder.
-  --cstructs CSTRUCTS   The path where ODL cstructs are located. Defaults to 'cstructs' folder where program was
-                        executed.
-  --sync                If true, OneDriveExplorer will download the latest Cstrucs from
-                        https://github.com/Beercow/ODEFiles prior to running. Default is FALSE
-  --debug               Show debug information during processing.
-  --guids               OneDriveExplorer will generate 10 GUIDs and exit. Useful when creating new Cstructs. Default
-                        is FALSE
-  ```
-  
-There are several groups of command line options for OneDriveExplorer.
+Automatically writes parsed OneDrive metadata to JSON.
 
-### Source
-  
-* **--LIVE**: Directory to recursively process, looking for <UserCid>.dat, NTUSER hive, $Recycle.Bin, and ODL logs. This mode is primarily used with KAPE.
+### --pretty
 
-* **--PROFILE**: Profile folder to process.
+When JSON automatic saving is enabled, formats JSON for easier human reading. The option is disabled when automatic JSON saving is off.
 
-* **--SETTINGS_DAT**: Full path, including \<UserCid>.dat, of \<UserCid>.dat file to be parse
+### Auto Save to CSV
 
-* **--SYNC_ENGINE**: Full path, including SyncEngineDatabase.db, of SyncEngineDatabase.db file to be parse
+Automatically writes parsed results to CSV.
 
-* **--SAFE_DEL**: Full path, including SafeDelete.db, of SafeDelete.db file to be parse
+### Auto Save to HTML
 
-* **--LIST_SYNC**: Full path, including Microsoft.ListSync.db, of Microsoft.ListSync.db file to be parse
+Automatically writes parsed results to HTML.
 
-* **--FILE_USAGE_SYNC**: Full path, including Microsoft.FileUsageSync.db, of .db file to be parse
+## ODL settings
 
-* **--REG_HIVE**: This switch will instruct OneDriveExplorer to use the registry hive supplied to resolve OneDrive mount points.  
- 
-* **--RECYCLE_BIN**: This switch will instruct OneDriveExplorer to use the $Recycle.Bin supplied to look for deleted files. This switch can only be used when a registry hive is supplied.  
+### Enable ODL log parsing
 
-* **--LOGS**: Directory to recursively process for ODL logs.
+Enables the OneDrive logs menu and ODL parsing during workflows that include logs.
 
-### Output
+Disabling ODL parsing also disables dependent ODL options.
 
-* **--csv**: Directory to save CSV formatted results to. Be sure to include the full path in double quotes.
+### Enable ODL log correlation
 
-* **--csvf**: File name to save CSV formatted results to. When present, overrides default name
+Enables correlation between selected OneDrive files/folders and loaded ODL records. When disabled, correlated log widgets are removed from the file/folder detail workflow.
 
-* **--html**: Directory to save html formatted results to. Be sure to include the full path in double quotes.
+### Auto Save ODL
 
-* **--json**: Directory to save json representation to. Use --pretty for a more human readable layout.
+Automatically saves parsed ODL data according to the configured output path/workflow.
 
-* **--pretty**: When exporting to json, use a more human readable layout. Default is FALSE
+### Workers
 
-### Other
+Controls the number of ODL worker processes.
 
-* **--clist**: List available cstructs. Also used to check for errors in cstruct files.
+- **Auto** — OneDriveExplorer selects a worker count based on CPU, memory, and discovered ODL workload.
+- **1–12** — explicitly sets the worker count.
 
-* **--cstructs**: The path where ODL cstructs are located. Defaults to 'cstructs' folder where program was executed.
+For most examinations, `Auto` is recommended unless you are diagnosing performance or resource use.
 
-* **--sync**: Downloads the latest Cstructs from https://github.com/Beercow/ODEFiles
+### Parallel
 
-* **--debug**: Show debug information during processing.
+Controls ODL process parallelism.
 
-* **--guids**: Generates 10 random GUIDs for use with cstruct files.
+- **Auto** — automatically chooses whether to use parallel processing;
+- **On** — request process-parallel ODL parsing;
+- **Off** — force the single-process reference path.
 
-### Usage
-To use OneDriveExplorer, simply provide the profile path to the `--PROFILE` argument
+`Off` can be useful when troubleshooting a parsing discrepancy or comparing behavior against the reference path.
 
-```bash
-OneDriveExplorer.py --PROFILE %APPDATALOCAL%\Microsoft\OneDrive
+## Auto Save Path
+
+Sets the default directory for automatic output.
+
+## Disable loading user hive dialog
+
+Suppresses the normal profile-loading prompt for a user registry hive.
+
+Use this when you intentionally do not want registry-based mount-point correlation or when the hive is not available.
+
+## Enable legacy `<UserCid>.dat` parser
+
+Enables the legacy DAT parser for older OneDrive metadata formats when required.
+
+---
+
+# Loading evidence
+
+OneDriveExplorer supports multiple loading workflows. Choose the workflow that best matches how the evidence was acquired.
+
+## Live system
+
+Use **File > Live system** to examine a live system. Administrative rights are required for the GUI option to be enabled.
+
+Live-system processing can locate and process OneDrive metadata, registry data, recycle-bin artifacts, and ODL logs depending on configuration.
+
+![](./Images/live.png)
+
+## Load a complete OneDrive profile
+
+Use **File > OneDrive metadata > Profile** or press **Ctrl+O**.
+
+A typical OneDrive root is:
+
+```text
+%LOCALAPPDATA%\Microsoft\OneDrive
 ```
 
-Depending on the options, OneDriveExplorer can produce JSON, CSV, or HTML files of the parsed data. The `--pretty` option can be used to output the JSON into a more human readable layout.
+The profile workflow discovers supported Personal/Business artifacts beneath the selected profile root and processes them through the shared OneDrive parsing workflow.
 
-A user registry hive can be supplied with the `--REG_HIVE` argument. This will resolve some of the mount points associated with OneDrive. Along with the registry hive, $Recycle.Bin can be added with the `--RECYCLE_BIN` option to look for deleted files.
+When appropriate, OneDriveExplorer can prompt for:
 
-# Version changes
-## v2025.05.13
-### Added
-#### GUI
-* Ability to add, parse, and individual files
-* Data Views
-  * OneDrive
-  * Email
-  * Meeting
-  * Events
-  * Teams Chat
-  * Notes
-  * SharePoint
-#### GUI/commandline
-* Microsoft.FileUsageSync.db (recent_files_formatted_spo)
-* Profile option (no need to input individual files)
-* Unmanaged exception handling
-#### commandline
-* command line options have changed (see -h) 
-### Fixed
-#### GUI
-* Search not working properly
+- `NTUSER.DAT`
+- `$Recycle.Bin`
 
-Code clean up  
-ODL parsing speed improvement  
-Bug fixes  
-## v2025.02.14
-### Added
-#### GUI
-* Indicates between OneDrive Personal/Business
-#### GUI/commandline
-* Offline mode data (OCR, SharedWith)
-#### commandline
-* --output-dir use to change the output directory
-* --csv, --html, --json are now output types, no need to add a save path
-* --csvf has been removed
-### Fixed
-#### GUI
-* Metadata tabs not populating rare
-## v2024.11.20
-### Fixed
-#### GUI
-* please wait does not stay on top all of the time
-* Long searches lock up gui
-* Remove OneDrive Folder lock up gui
-* Unload all files lock up gui
-* Log crash issue
-#### GUI/commandline
-* Improved log naming
-* Minor fixes
-## v2024.11.12
-### Added
-#### GUI
-* Colored folders to sync/link
-#### GUI/commandline
-* Better handling of v3 logs
-* Profile, Key_Type, Log_Type, Context_Data to log files
-### Fixed
-#### GUI
-* Missing image
-#### commandline
-* No indication of parsing SQLite
-* No indication of file save
-#### GUI/commandline
-* Error with folder schema
-## v2024.11.01
-### Added
-#### GUI
-* Updated quick help
-* Update preference page
-* Project can only load at start
-#### GUI/cmmandline
-* Folder colors
-* Profile and Log Type added to logs
-### Fixed
-#### GUI
-* Quit window dissapear on drag
-* Fix TypeError: can only concatenate str (not "float") to str in import csv
-* Fix import csv indicator (missing building folder structure)
-#### commandline
-* not reading registry
-#### GUI/commandline
-* dtypes pulling from wrong dataframe
-## v2024.10.16
-### Added
-#### GUI
-* Sortable columns in the file manager
-* Double click in search on file to file location
-* Disable/enable log correlation
-* Select columns in file pane
-* folderStatus 12
-* availability type based on hydration data
-* availability type based on lastKnownPinState (v32)
-#### GUI/commandline
-* Folder sharedItem (dat file bitmask)
-* diskLastAccessTime (v30)
-* diskCreationTime (v32)
-### Fixed 
-#### GUI/commandline
-* Some database versions were not parsing
-## v2024.09.20
-### Added
-#### GUI/commandline
-* od_ClientFolder_Records sharedItem
-* ODL v1 logs
-### Fixed 
-#### GUI/commandline
-* recycle bin hash logic
-* Fixed logs corrolating off of parentResourceID
-* Fixed CSV import not dropping deleted from df
-## v2024.07.24
-### Fixed 
-#### GUI/commandline
-* Fixed dtypes in syncEngineDatabase.db
-* graphMetadata would cause crash in certain scenarios
-## v2024.07.19
-### Added
-#### GUI/commandline
-* hydration data updates
-* shortcutVolumID and shortcutItemIndex added
-### Fixed 
-#### GUI/commandline
-* Fixed deobfuscation of older ODL logs
-* Hash functions are properly applied
-## v2024.05.20
-### Fixed 
-#### GUI
-* fixes for lock icon
-#### GUI/commandline
-* not enough values to unpack (expected 4, got 2)
-* cannot insert level_0, already exists
-## v2024.05.17
-### Added
-#### GUI
-* add lock icon
-### Fixed 
-#### GUI/commandline
-* fixed empty hash error
-* fixed empty volumeID error
-* fixed empty values in size, sharedItem, and Media
-## v2024.03.22
-### Added
-#### GUI/commandline
-* od_GraphMetadata_Records
-* od_HydrationData
-* filter_delete_info
-* spoPermissions for scope
-* Decode vault logs
-#### GUI
-* Double click folder in middle pane
-* Breadcrumb viewer
-* Export corolated logs
-### Fixed 
-#### GUI
-* CStruct, clean up apperance
-#### GUI/commandline
-* Fix inRecycleBin 
-* Combined recycle artifacts to eliminate multiples of same file/folder
-## v2023.12.20
-### Fixed 
-#### GUI/commandline
-* Added more error checking in ODL parser 
-* spoPermissions wrong in v35 and v36 dat files
-## v2023.12.13
-### Added
-#### GUI/commandline
-* Media data
-* spoPermissions
-### Fixed 
-#### GUI
-* Increased sash size
-* File/Folder status
-#### GUI/commandline
-* Proper nesting of files/folders 
-* json format
-* Code cleanup
-## v2023.09.22
-### Fixed 
-#### GUI/commandline
-* updated odl parser for version 3
-## v2023.09.07
-### Added
-#### GUI/commandline
-* New dat file parser
-* File/Folder status
-#### GUI
-* Updates to interface
-### Fixed 
-#### GUI
-* File count 0 on json import
-* NTUSER.DAT search performance
-* Double parsing dat file in live
-* Space missing from eTag in Details
-* Infinate loop when searching for logs in certain
-* Search box and details higlighting not taking
-* SQLite issues with live path variable messed up
-* Live Sysem does not need to be on the same drive as profiles
-#### GUI/commandline
-* Error handling for unknown dat version
-* cstruct warning clarified
-* Inconsistent size format with recbin
-* Convert SQLite timestamp to iso8601 format
-## v2023.07.05
-### Fixed 
-#### GUI
-* Help dialog
-#### GUI/commandline
-* SQL is now read-only (fixes errors and is more forensically sound)
-* Code cleanup
-## v2023.05.05
-### Added
-#### commandline/GUI
-* Added parsing of new OneDrive SQLite databases
-## v2023.03.10
-### Fixed 
-#### GUI
-* Clear button visuals
-* Updated Copyright in About pane
-### Added
-#### GUI
-* Sync with Github
-#### commandline
-* --clist option to list ODL cstructs and check for errors
-* --guids option  to generate GUIDs for Cstructs
-* --sync command to sync cstructs
-## v2023.03.06
-### Added 
-#### GUI
-* Clear button in search box
-#### commandline/GUI
-* Progress bar for deleted items
-### Fixed 
-#### GUI
-* Remove search term when disabled
-* Clear search when adding OneDrive settings data
-## v2022.12.09
-### Fixed
-#### commandline
-* Fixed error when using -l with -f
-* ODL saves to --csv path (default is .)
-#### GUI
-* ODL saves to Auto Save Path
-## v2022.12.08
-### Added
-#### commandline/GUI
-* Account for all business accounts (can be up to 9 total)
-* Add switch to change cstruct directory
-* Validate cstruct files
-#### GUI
-* Added tooltips
-* Import ODL from csv
-* Validates ode.settings file (no need to delete on new update)
-### Fixed
-#### commandline
-* Fixed json error
-#### GUI
-* Fixed json import error
-* Error handling for importing bad csv's
-## v2022.11.08
-### Added
-#### commandline/GUI
-* Support unobfuscation with `general.keystore` file
-## v2022.11.04
-### Added
-#### commandline/GUI
-* Use ObfuscationStringMap.txt if present
-* ODL maps
-#### GUI
-* Indicator for saving log files 
-* Cell pop out
-* Log entries pane
-* Export treeview to png, pdf
-### Fixed
-#### commandline/GUI
-* Find all deleted files for business
-#### GUI
-* Fixed freezing in message window
-* Better column sizing
-## v2022.06.17
-### Added
-#### commandline/GUI
-* Find deleted files
-* SHA1 of deleted file for OneDrive personal
-* quickxorhash of deleted file for OneDrive business
-* ODL logs (experimental)
-#### GUI
-* Highlight on right click in treeview
-* Removed empty values from Details pane
-* Parse live system
-* File/Folder count columns
-* Projects
-### Fixed
-#### GUI
-* Minimum width on slider left/right
-* Bug fixes
-## v2022.05.18
-### Fixed
-* Update to OneDrive broke parsing
-## v2022.04.06
-### Added
-#### commandline/GUI
-* New parsing method
-* Unicode support for names
-* quicXorHash/SHA1 of file
-### Fixed
-#### GUI
-* Search not working properly if file is removed
-* Unable to save a csv or html
-## v2022.03.11-r1
-### Added
-#### commandline
-* -d option for using with KAPE
-## v2022.03.11
-### Added
-#### commandline/GUI
-* Added path in JSON
-#### GUI
-* Unload all folders changed to Unload all files
-* Enabled Details pane to allow for copy/paste of information
-* Path in Details pane
-* Disable collapse folders when there are no folders to collapse
-* Files/Folders alphabetical order
-* Indication if search term is not found
-* Progress bar on exe splash screen
-* file/folder count when parsing JSON
-* Copy Menu
-  * Copy Name
-  * Copy Path
-  * Copy Details
-### Fixed
-* Changed buffer to prevent names from getting cut off
-* Fixed paths to be Windows paths \ vs /
-## v2022.03.04
-### Added
-#### commandline
-* --debug argument
-#### GUI
-* Debug messages
-### Fixed
-* Freezing on Import JSON/CSV
-* Menus and Find were not disabled during Load JSON
-* Handle error if Name is not found
-## v2022.03.02
-### Added
-#### commandline/GUI
-* Registry hive option
-* File size information
-#### GUI
-* Disable hive dialog in Preferences
-### Fixed
-* Error in file/folder count that could cause the GUI to freeze
-* Disabled Find unless something is loaded
-* --pretty changed to check box in Preferences
-* Set minimum size on GUI
-## v2022.02.23
-### Added
-#### commandline/GUI
-* Shared folders added to JSON
-#### GUI
-* Options menu
-  * Save to JSON
-  * Save to CSV
-  * Save to HTML
-  * Save to path
-* Splash screen to executable
-* More icons
-## v2022.02.18
-### Added
-#### commandline
-* Export to csv
-* Export to html
-#### GUI
-* Import csv
-* Horizontal scrollbar on treeview
-* icons
-* Requires Pillow
-### Fixed
-* Bug where one folder and its contents would get dropped
-* File/folder count
-## v2022.02.16
-### Added
-* Requires pandas
-### Fixed
-* Folder_UUID is now ParentId
-* Object_UUID is now DriveItemId
-* Names not resolving properly
-* Huge performance increase to parser
-## v2022.02.11
-### Added
-#### GUI
-* Autosaves parsed data to JSON
-* Load multiple dat/json
-* Added load JSON
-* Unload of individual or all files
-* Better ordering of folder structure 
-* Right click menu
-  * Remove folder
-  * Copy
-  * Expand folder
-  * Collapse folder
-#### cmdline/GUI
-* Top level object, Type changed to Root, Name changed to name of parsed file
-* Default JSON file name changed from OneDrive.json to \<filename>_OneDrive.json
-### Fixed
-* Minor code cleanup
-## v2022.02.09
-### Added
-* Added search to the GUI
-### Fixed
-* Can load new file in GUI without closing
-* Improved personal file parsing
-* Handle exception if object name cannot be found
-## v2022.02.08
-### Added
-* Added support for OneDrive Personal dat files
-### Fixed
-* Missing files/folders
-## v2022.02.03
-### Initial Release
+The user-hive prompt can be disabled in Preferences.
+
+![](./Images/profile1.png)
+![](./Images/userhive.png)
+![](./Images/recbin.png)
+
+## Load individual files
+
+Use **File > OneDrive metadata > Load Individual Files**.
+
+The dialog can select the following inputs:
+
+- `<UserCid>.dat` or `<UserCid>.dat.previous`
+- `SyncEngineDatabase.db`
+- `SafeDelete.db`
+- `NTUSER.DAT`
+- `$Recycle.Bin`
+- `Microsoft.ListSync.db`
+- `Microsoft.FilesOnDemand.db`
+- `Microsoft.FileUsageSync.db`
+- `Microsoft.ListSync.Thumbnails.db`
+
+Some controls depend on other selections. For example, `$Recycle.Bin` correlation requires `NTUSER.DAT`, and `SafeDelete.db` is associated with SyncEngine data.
+
+![](./Images/loose.png)
+
+## Import saved data
+
+Use **File > OneDrive metadata > Import Saved Data**.
+
+### Import JSON
+
+Loads a JSON export previously created by OneDriveExplorer.
+
+### Import CSV
+
+The CSV importer supports multiple related exports in one operation, including:
+
+- `_OneDrive.csv`
+- `_OneDrive_list_sync.csv`
+- `_OneDrive_fod.csv`
+- `_FileUsageSync.csv`
+- `_thumbnails.csv`
+
+![](./Images/import_csv.png)
+
+## Load ODL logs
+
+Enable ODL parsing in Preferences, then use **File > OneDrive logs > Load ODL logs**.
+
+Common ODL locations are:
+
+```text
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Personal
+%LOCALAPPDATA%\Microsoft\OneDrive\logs\Business1
+```
+
+OneDriveExplorer recognizes supported log extensions including:
+
+```text
+.odl
+.odlgz
+.odlsent
+.aodl
+```
+
+When deobfuscation resources such as `ObfuscationStringMap.txt`, `general.keystore`, or `vault.keystore` are present and supported, the parser uses them to improve decoded log content.
+
+## Import ODL CSV
+
+Use **File > OneDrive logs > Import CSV** to reopen previously saved ODL CSV results in Log tabs.
+
+## Unload data
+
+Use:
+
+- **OneDrive metadata > Unload all files** to remove loaded OneDrive metadata;
+- **OneDrive logs > Unload all ODL logs** to remove log datasets;
+- **Project > Unload** to unload the current project/session data managed by the project workflow.
+
+Individual top-level OneDrive structures can also be removed from the tree context menu.
+
+---
+
+# Using the OneDrive Folders view
+
+## File/folder status indicators
+
+OneDriveExplorer uses status overlays/icons to help distinguish synchronization and availability state recovered from the source artifacts. Depending on the OneDrive version and record type, the view can represent states associated with:
+
+- available/local content;
+- always available / available offline;
+- online-only content;
+- excluded content;
+- synchronized content;
+- not-synced or not-linked artifacts;
+- shared items;
+- locked/read-only permission conditions;
+- recycle-bin/deleted state;
+- folder-color metadata.
+
+Some visual states are inferred from combinations of fields such as `fileStatus`, `folderStatus`, hydration type, `lastKnownPinState`, pin state, sharing metadata, and permissions. The exact icon set available for a record therefore depends on the source artifact and OneDrive version.
+
+![](./Images/blog2.png)
+
+## Selecting folders and files
+
+The OneDrive Folders view behaves similarly to Windows Explorer:
+
+- select a folder in the navigation pane to populate the file/folder pane;
+- expand folders with the disclosure arrow;
+- double-click supported rows to navigate to the corresponding location;
+- select a file/folder to populate details and, when enabled, related ODL information.
+
+## Selecting columns
+
+Right-click a heading in the file/folder pane to open **Select Columns**.
+
+Available optional columns are:
+
+- Date created
+- Date accessed
+- Date modified
+- Size
+
+The selected state is saved in `ode.settings`.
+
+![](./Images/columns.png)
+
+## Breadcrumb navigation
+
+The breadcrumb area reflects the current location and can be used as part of normal navigation through the reconstructed OneDrive structure.
+
+![](./Images/breadcrumb.png)
+
+## File/folder context menu
+
+Right-click a file or folder to display context-sensitive actions.
+
+Depending on the selected item, the menu can provide:
+
+- **Remove OneDrive Folder** for a top-level loaded OneDrive root;
+- **Copy > Name**;
+- **Copy > Path**;
+- **Copy > Details**;
+- **Expand folders**;
+- **Collapse folders**.
+
+![](./Images/context_menu.png)
+
+---
+
+# Search
+
+The main OneDrive Folders tab contains a search field near the top of the view.
+
+Enter search text and press **Enter** or use the search button.
+
+Current global search can include:
+
+- normal OneDrive tree/file data;
+- FileUsageSync data;
+- thumbnail metadata.
+
+Auxiliary FileUsageSync and thumbnail matches are correlated back to a native OneDrive item when a stable identifier/path/name relationship can be established. This allows search-result selection and double-click navigation to reuse the normal OneDrive navigation model.
+
+Search results are displayed in the middle search-results pane. Selecting a result updates related details. Double-clicking a result navigates to the associated OneDrive/FileUsage/thumbnail location where supported.
+
+![](./Images/search.png)
+
+---
+
+# File and folder details
+
+Selecting a file/folder populates the Details area. The tabs that appear depend on the metadata available for that item.
+
+![](./Images/details.png)
+
+## Details
+
+The base Details tab can include fields such as:
+
+- Name
+- Path
+- Type
+- Size
+- parent/resource identifiers
+- eTag/cTag-related values
+- hash information
+- file/folder status
+- hydration/pin-state data
+- timestamps
+- other values exposed by the underlying artifact version.
+
+The exact field set is artifact- and version-dependent.
+
+## Metadata
+
+Displays additional ListSync/Graph/OneDrive metadata as key/value content.
+
+## MetadataJSON
+
+Displays structured metadata associated with media/graph information where available.
+
+## filePolicies
+
+Displays policy-related values when present in the parsed metadata.
+
+## OCR_Data
+
+Displays OCR text recovered from supported ListSync/media metadata.
+
+## SharedWith
+
+Displays sharing information in a table, including fields such as:
+
+- Shared with
+- Date
+- Shared by
+
+The tab appears only when sharing details are available for the selected item.
+
+---
+
+# OneDrive ODL logs
+
+OneDrive diagnostic logs are binary artifacts used by the OneDrive client for diagnostics and telemetry. OneDriveExplorer can parse and display them in dedicated Log tabs.
+
+Each loaded profile/log source receives its own log tab.
+
+![](./Images/log_tab.png)
+
+## Common ODL columns
+
+Current parsed ODL output includes fields such as:
+
+| Column | Description |
+| --- | --- |
+| `Profile` | OneDrive profile/log folder associated with the record |
+| `Key_Type` | ODL key/deobfuscation type when applicable |
+| `Log_Type` | ODL log family derived from the filename |
+| `Filename` | Source log filename |
+| `File_Index` | Record position/index within the parsed file |
+| `Timestamp` | Decoded record timestamp |
+| `One_Drive_Version` | OneDrive version stored in the ODL file header |
+| `OS_Version` | OS version stored in the ODL file header, when available |
+| `Code_File` | Source-code filename embedded in the record |
+| `source_code_line_number` | Source line number embedded in the record |
+| `Event_ID` | Event identifier extracted from supported ODL records |
+| `Provider_GUID` | Provider/event GUID decoded from supported ODL records |
+| `Schema_Match` | CStruct matching/recovery status |
+| `RAW_REMAINDER_HEX` | Formatted hex/ASCII view of CStruct bytes not decoded by the schema |
+| `Function` | Source function embedded in the record |
+| `Context_Data` | Parsed context data, when present |
+| `Description` | CStruct description when a schema matched |
+| `Params` | Human-readable parsed parameter text |
+| `Param1`–`Param19` | Individual parsed parameter values |
+
+Not every record populates every column.
+
+## Sorting
+
+Right-click a column header to open the PandasTable header menu and choose ascending or descending sorting for the selected column(s).
+
+Sorting operates on the current filtered view without modifying the original source DataFrame.
+
+## Viewing cell contents
+
+Double-click a cell to open the cell-content viewer. This is useful for long `Params`, `Context_Data`, metadata, and other values that are visually truncated in the table.
+
+`RAW_REMAINDER_HEX` has a specialized viewer described in the CStruct recovery section.
+
+---
+
+# Filtering ODL log tabs
+
+ODL Log tabs provide two complementary filter systems that work together:
+
+1. a quick global text filter across all columns;
+2. structured column filters represented by a filter-expression tree.
+
+Both systems can be active at the same time. A row must satisfy the quick text search and the structured filter expression.
+
+## Quick Filter field
+
+At the top of a Log tab:
+
+1. type text into **Filter**;
+2. press **Enter** or click **Filter**;
+3. click **Clear** or press **Escape** while focused in the filter field to clear the quick search.
+
+The quick filter is a case-insensitive literal search across all columns.
+
+![](./Images/log_filter_simple.png)
+
+## Column header filtering
+
+Right-click a Log-table column header. In addition to sorting, the menu contains filter commands for the selected column.
+
+Choose **Filter `<column>`…** to open the column filter dialog.
+
+![](./Images/column_filter.png)
+
+## Values tab
+
+The **Values** tab loads the distinct values for the selected source column.
+
+Features include:
+
+- searchable values;
+- checkbox-style value selection;
+- `(All)` handling;
+- `(Blanks)` handling for empty values;
+- no artificial display limit on distinct matching values;
+- Apply, Clear Filter, and Close controls.
+
+The status area reports the number of matching values and total distinct values.
+
+![](./Images/column_filter2.png)
+
+Selecting a small subset is represented internally as an OR group of equality conditions. When most values are selected, OneDriveExplorer can represent the smaller inverse set instead. This keeps the filter expression compact while producing the same result.
+
+## Text Filters tab
+
+The **Text Filters** tab supports the following operators:
+
+- Equals
+- Does not equal
+- Contains
+- Does not contain
+- Is like
+- Is not like
+- Begins with
+- Ends with
+- Is greater than
+- Is greater than or equal to
+- Is less than
+- Is less than or equal to
+
+`Is like` and `Is not like` support Timeline Explorer-style wildcard behavior:
+
+```text
+* = any text
+? = one character
+```
+
+Comparison filters prefer numeric comparison when the target is numeric and the column contains numeric values. Date/time comparison is attempted next where appropriate; otherwise comparison falls back to case-insensitive lexical values.
+
+![](./Images/filter_text.png)
+
+## Filter bar
+
+Active structured filters are displayed in the filter bar at the bottom of each Log tab.
+
+The bar includes:
+
+- a persistent `×` at the far left to clear the entire structured filter expression;
+- filter chips showing column, operator, and value;
+- `AND`, `OR`, and parenthesis text for grouped expressions;
+- an **Edit Filter** button.
+
+Individual filter-chip `×` controls appear on the **right side of a chip only while that chip is hovered**.
+
+Header-generated multi-value filters are summarized compactly, for example:
+
+```text
+Description  Is one of  30 values
+```
+
+instead of showing 30 separate equality chips.
+
+![](./Images/filter_row.png)
+
+## Filter Editor
+
+Click **Edit Filter** to open the visual filter editor.
+
+The editor supports nested groups with:
+
+- And
+- Or
+- Not And
+- Not Or
+
+Groups can contain conditions and additional nested groups.
+
+Each condition contains:
+
+- Column
+- Operator
+- Value
+
+Group `+`/`×` controls and condition `×` controls appear on hover to reduce visual clutter. Selector fields are compact and open their choices when clicked.
+
+The expression preview at the bottom shows the current logical expression.
+
+![](./Images/filter_editor.png)
+
+## Clearing filters
+
+You can clear filters in several ways:
+
+- click the left `×` on the bottom filter bar to clear the entire structured filter tree;
+- hover a chip and click its right-side `×` to remove only that condition/group;
+- use **Clear Filter** in the column filter popup;
+- use **Clear filter on `<column>`** from the column header menu;
+- use **Clear all column filters** from the column header menu;
+- use **Clear** beside the quick Filter field to clear the global text filter.
+
+The quick text filter and structured column filters are independent. Clearing one does not necessarily clear the other.
+
+---
+
+# ODL CStruct parsing and recovery
+
+CStruct definitions allow OneDriveExplorer to decode structured binary parameter payloads in ODL records instead of relying only on printable-string extraction.
+
+Definitions are loaded from the configured CStruct directory and matched to supported ODL records using record metadata such as code file, event identifier, and function-derived naming.
+
+## Complete schema match
+
+When the CStruct definition successfully consumes the complete bounded parameter payload, the parsed values are exposed through `Params` and `Param1`–`Param19` as applicable.
+
+## Successful parse with trailing data
+
+A CStruct can parse successfully while still leaving bytes that are not described by the definition.
+
+OneDriveExplorer detects this condition by parsing the bounded parameter payload through a stream and checking how many bytes the structure consumed.
+
+`Schema_Match` records the condition using text similar to:
+
+```text
+Partial schema: 135/322 bytes consumed; 187 raw tail byte(s) exposed
+```
+
+The remaining bytes are placed in the dedicated `RAW_REMAINDER_HEX` column instead of being mixed into the normal parameters.
+
+This is useful when reverse engineering CStructs because it identifies definitions that are valid but incomplete.
+
+## EOF recovery
+
+If a CStruct expects more data than remains in the bounded parameter payload and raises `EOFError`, OneDriveExplorer attempts prefix recovery.
+
+Completed fields before the failure are preserved where possible. `Schema_Match` describes the failure/recovery, for example:
+
+```text
+Partial EOF: Param7 @ 0x00000048; 6 field(s) recovered; 81/81 bytes consumed; 33 raw tail byte(s) exposed
+```
+
+This is different from a successful parse with trailing data:
+
+- **Partial schema** — the structure completed successfully but did not consume the entire payload;
+- **Partial EOF** — the structure attempted to parse beyond the available payload, and ODE recovered fields completed before the failure.
+
+## `RAW_REMAINDER_HEX`
+
+`RAW_REMAINDER_HEX` displays unparsed bytes as a 16-byte-wide offset/hex/ASCII view:
+
+```text
+Offset(h)  00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F  Decoded text
+00000000   08 00 00 00 44 6F 63 75 6D 65 6E 74 20 00 00 00  ....Document ...
+00000010   65 36 66 30 37 34 31 37 62 30 66 64 34 35 37 39  e6f07417b0fd4579
+```
+
+Double-click a `RAW_REMAINDER_HEX` cell to open the specialized viewer.
+
+The specialized viewer:
+
+- preserves real line breaks;
+- uses a fixed-width font;
+- disables word wrapping;
+- provides horizontal and vertical scrollbars;
+- follows the current ttk theme colors;
+- supports font-size adjustment.
+
+![](./Images/hex.png)
+
+## Why bounded parsing matters
+
+CStruct parsing is limited to the parameter payload of the current ODL record. Remainder/EOF handling does not use an unbounded file stream, preventing a malformed/incomplete CStruct from consuming bytes belonging to the next ODL record.
+
+---
+
+# FileUsageSync data views
+
+When `Microsoft.FileUsageSync.db` or compatible imported FileUsageSync data is loaded, the left-side data-view selector can enable activity-oriented views.
+
+The FileUsage panel supports multiple loaded profiles through a **Profile** dropdown. Switching profiles changes the activity data shown without requiring the evidence to be reloaded.
+
+![](./Images/profile2.png)
+
+## Email view
+
+The Email view displays sharing-related email activity derived from FileUsageSync data.
+
+The view can include:
+
+- Email Subject
+- Date
+- Subject
+- ConversationId
+- From
+- To
+- optional Cc recipients
+- shared file name/size
+- other sharing metadata associated with the selected record.
+
+![](./Images/email.png)
+
+## Meeting view
+
+The Meeting view can display:
+
+- subject/title;
+- ICalUid;
+- ConversationId;
+- MeetingStartTime;
+- recurring status;
+- shared-file information;
+- sharing user and time information;
+- participant information where available.
+
+![](./Images/meeting.png)
+
+## Events view
+
+Events use a similar layout to meetings and represent event-oriented records recovered from FileUsageSync sharing history.
+
+![](./Images/event.png)
+
+## Chat view
+
+The Chat view displays Teams chat-related file-sharing activity. If an explicit chat subject is unavailable, participant names may be used as the display subject.
+
+![](./Images/chat.png)
+
+## Notes view
+
+The Notes view displays note/self-chat style records identified from the FileUsageSync metadata.
+
+![](./Images/note.png)
+
+## SharePoint view
+
+The SharePoint view groups recovered data by SharePoint/Teams container information and allows navigation into associated files.
+
+The view can include:
+
+- Team/site/container grouping;
+- sub-container/channel information;
+- file lists;
+- detailed metadata for the selected file.
+
+![](./Images/sharepoint.png)
+
+---
+
+# Thumbnail data
+
+When `Microsoft.ListSync.Thumbnails.db` or an imported `_thumbnails.csv` is available, OneDriveExplorer can create a dedicated thumbnail tab.
+
+Each row displays:
+
+- a thumbnail preview when image bytes decode successfully;
+- the associated metadata columns from the parsed thumbnail DataFrame.
+
+![](./Images/thumbnail_tab.png)
+
+## Open a thumbnail
+
+Double-click a thumbnail row to open the full thumbnail viewer.
+
+The viewer supports:
+
+- zoom in (`+`);
+- zoom out (`-`);
+- reset to 100% (`0` or the 100% button);
+- mouse-wheel zoom;
+- click-and-drag panning;
+- horizontal/vertical scrollbars when needed.
+
+![](./Images/thumbnail_viewer.png)
+
+## Thumbnail context menu
+
+Right-click a thumbnail row to access:
+
+- **Copy Row** — copies visible metadata as tab-separated text;
+- **Export Image...** — saves the original embedded thumbnail image.
+
+## Export all images
+
+Click **Export All Images** to choose a destination folder and export every decodable image in the current thumbnail dataset.
+
+---
+
+# Projects
+
+Projects preserve an investigation workspace so the same parsed evidence can be reopened without reparsing all original artifacts.
+
+Project files use the `.ode_proj` extension.
+
+Use **File > Project**.
+
+![](./Images/project.png)
+
+## Save
+
+**Save** writes the current project to its existing project path.
+
+The project-saving workflow captures Tk-owned state on the GUI thread and performs serialization in the background. This keeps long project saves responsive and avoids worker-thread access to Tk widgets.
+
+Projects can preserve:
+
+- OneDrive tree content;
+- log DataFrames;
+- FileUsage data;
+- thumbnail data;
+- required dynamic images and project metadata.
+
+## SaveAs
+
+Choose a new `.ode_proj` path.
+
+## Load
+
+Loads a previously saved `.ode_proj` and reconstructs the saved workspace.
+
+## Unload
+
+Unloads the active project/session content managed by the project workflow.
+
+## Project progress
+
+Large projects can take time to snapshot and serialize. The status/progress controls remain active during the process, and serialization reports bounded progress rather than freezing the GUI for the entire save.
+
+---
+
+# Messages and diagnostics
+
+Open **View > Messages** or press **Ctrl+M**.
+
+The Messages window contains application and parsing messages useful for understanding warnings/errors and for troubleshooting.
+
+The bottom status bar also displays the total message count. Double-click the message count to open Messages.
+
+![](./Images/messages.png)
+
+## Message indicator colors
+
+The message-count indicator can change color when warnings/errors are present. Viewing the Messages window resets the indicator presentation to its normal state.
+
+## Export messages
+
+Export the Messages contents when reporting a parsing or GUI problem. This provides useful context for troubleshooting.
+
+## Fatal error logs
+
+Unhandled GUI/CLI exceptions can create timestamped `ODE_error_*.log` files containing the exception information and application version/contact information.
+
+## CLI debug log
+
+Run the CLI with `--debug` to enable DEBUG/INFO logging and save a timestamped:
+
+```text
+OneDriveExplorerMessages_YYYY-MM-DDTHHMMSS.log
+```
+
+in the selected output directory.
+
+---
+
+# CStruct browser
+
+CStruct definitions describe structured binary ODL parameter payloads.
+
+Open **View > CStructs**.
+
+![](./Images/cstructs.png)
+
+The browser displays information such as:
+
+- Code file
+- Author
+- Functions
+- Version
+- Internal GUID
+- Description
+- total CStruct count
+
+Select a CStruct and click **Add'l. Info** to view the underlying function/structure definitions.
+
+![](./Images/add_info.png)
+
+Current CStruct metadata can include event-aware fields such as `Event_ID` and `Provider_GUID`, depending on the definition.
+
+## CStruct location
+
+By default, CStruct definitions are loaded from the application's CStruct directory. A different directory can be specified from the CLI with:
+
+```powershell
+OneDriveExplorer.exe --cstructs "C:\Path\To\CStructs"
+```
+
+## Validate/list CStructs
+
+Use:
+
+```powershell
+OneDriveExplorer.exe --clist
+```
+
+or combine it with `--cstructs` to validate/list an alternate directory.
+
+## Sync CStructs
+
+Use the GUI **Options > Sync with Github** or CLI `--sync` to retrieve current definitions from:
+
+```text
+https://github.com/Beercow/ODEFiles
+```
+
+---
+
+# Themes and fonts
+
+OneDriveExplorer supports user-selectable fonts and `ttkthemes` skins.
+
+## Change font
+
+Use **Options > Font**.
+
+Font changes are propagated to supported live views rather than requiring each view to be reloaded.
+
+## Change theme
+
+Use **Options > Skins** and select an installed theme.
+
+The current build includes a bridge that applies the active ttk palette to PandasTable-based ODL log tabs, including:
+
+- data-cell background/foreground;
+- column-header background/foreground;
+- row-number background/foreground;
+- selection colors;
+- grid/header colors;
+- the specialized raw-remainder hex viewer.
+
+![](./Images/theme.png)
+
+Theme/font settings are stored in `ode.settings`.
+
+---
+
+# Exporting data
+
+OneDriveExplorer supports several export paths depending on the active workflow.
+
+## Automatic parsed-data export
+
+Preferences can automatically save parsed OneDrive metadata as:
+
+- JSON
+- CSV
+- HTML
+
+The configured Auto Save Path controls the destination.
+
+## OneDrive Folders visual export
+
+Use **File > Export 'OneDrive Folders'** to export the reconstructed folder tree as:
+
+- PNG
+- PDF
+
+## ODL export
+
+ODL data can be automatically saved when **Auto Save ODL** is enabled. Parsed ODL CSV can later be re-imported through **OneDrive logs > Import CSV**.
+
+## Thumbnail export
+
+Thumbnail tabs support:
+
+- export one image from the row context menu;
+- export all images with **Export All Images**.
+
+## Messages export
+
+The Messages dialog can export application/parsing messages for troubleshooting or case notes.
+
+---
+
+# Command-line usage
+
+Run without arguments or use `-h` to display the current command-line help:
+
+```powershell
+OneDriveExplorer.exe -h
+```
+
+The current CLI uses long-form source switches.
+
+## Source modes
+
+Only one primary source mode can be active at a time:
+
+- `--LIVE`
+- `--PROFILE`
+- `--LOGS <path>`
+- individual OneDrive database/settings inputs
+
+A bare `--LOGS` may accompany `--LIVE` or `--PROFILE` to include discovered ODL folders.
+
+## Source arguments
+
+| Argument | Purpose |
+| --- | --- |
+| `--LIVE <directory>` | Recursively process a directory for profile artifacts; primarily used with KAPE-style collections |
+| `--PROFILE <directory>` | Process a OneDrive profile root |
+| `--SETTINGS_DAT <file>` | Parse `<UserCid>.dat` |
+| `--SYNC_ENGINE <file>` | Parse `SyncEngineDatabase.db` |
+| `--SAFE_DEL <file>` | Parse `SafeDelete.db` |
+| `--LIST_SYNC <file>` | Parse `Microsoft.ListSync.db` |
+| `--FILES_ON_DEMAND <file>` | Parse `Microsoft.FilesOnDemand.db` |
+| `--FILE_USAGE_SYNC <file>` | Parse `Microsoft.FileUsageSync.db` |
+| `--LIST_SYNC_THUMBNAILS <file>` | Parse `Microsoft.ListSync.Thumbnails.db` |
+| `--REG_HIVE <file>` | Use `NTUSER.DAT` to resolve OneDrive mount points |
+| `--RECYCLE_BIN <directory>` | Correlate `$Recycle.Bin` data; requires `--REG_HIVE` |
+| `--LOGS [directory]` | Parse a standalone ODL directory, or use bare `--LOGS` with Profile/Live mode |
+
+## Output arguments
+
+| Argument | Purpose |
+| --- | --- |
+| `--output-dir <directory>` | Output destination; default is current directory |
+| `--csv` | Save CSV output |
+| `--html` | Save HTML output |
+| `--json` | Save JSON output |
+| `--pretty` | Pretty-print JSON |
+
+## ODL performance arguments
+
+```text
+--odl-workers AUTO|N
+--odl-parallel auto|on|off
+```
+
+`--odl-workers` accepts `auto` or an integer from 1 to 12.
+
+## CStruct/diagnostic arguments
+
+| Argument | Purpose |
+| --- | --- |
+| `--clist` | List/validate available CStructs and exit |
+| `--cstructs <path>` | Use an alternate CStruct directory |
+| `--sync` | Download current CStructs from ODEFiles and exit |
+| `--debug` | Enable DEBUG/INFO logging and save a messages log |
+| `--guids` | Generate 10 random GUIDs for CStruct development and exit |
+
+## Examples
+
+### Parse a profile and export CSV/JSON
+
+```powershell
+OneDriveExplorer.exe `
+  --PROFILE "%LOCALAPPDATA%\Microsoft\OneDrive" `
+  --csv --json `
+  --output-dir "C:\Temp\ODE"
+```
+
+### Parse a profile and include discovered ODL logs
+
+```powershell
+OneDriveExplorer.exe `
+  --PROFILE "C:\Evidence\OneDrive" `
+  --LOGS `
+  --csv `
+  --output-dir "C:\Temp\ODE"
+```
+
+### Parse a SyncEngine database
+
+```powershell
+OneDriveExplorer.exe `
+  --SYNC_ENGINE "C:\Evidence\SyncEngineDatabase.db" `
+  --csv
+```
+
+### Parse a profile with registry and recycle-bin correlation
+
+```powershell
+OneDriveExplorer.exe `
+  --PROFILE "C:\Evidence\OneDrive" `
+  --REG_HIVE "C:\Evidence\NTUSER.DAT" `
+  --RECYCLE_BIN "C:\Evidence\$Recycle.Bin" `
+  --csv
+```
+
+### Parse ODL logs
+
+```powershell
+OneDriveExplorer.exe `
+  --LOGS "C:\Evidence\OneDrive\logs\Business1" `
+  --csv `
+  --output-dir "C:\Temp\ODE"
+```
+
+### Force the single-process ODL reference path
+
+```powershell
+OneDriveExplorer.exe `
+  --LOGS "C:\Evidence\OneDrive\logs\Business1" `
+  --odl-parallel off `
+  --csv
+```
+
+### Use four ODL workers
+
+```powershell
+OneDriveExplorer.exe `
+  --LOGS "C:\Evidence\OneDrive\logs\Business1" `
+  --odl-parallel on `
+  --odl-workers 4 `
+  --csv
+```
+
+## Argument restrictions
+
+- `--RECYCLE_BIN` requires `--REG_HIVE`.
+- `--LIVE` cannot be combined with `--REG_HIVE` or `--RECYCLE_BIN`.
+- Bare `--LOGS` is valid only with `--LIVE` or `--PROFILE`.
+- Do not combine multiple primary source modes.
+
+---
+
+# Forensic-use notes
+
+## Preserve source evidence
+
+Work from forensic copies whenever possible. Maintain acquisition hashes and chain-of-custody information outside OneDriveExplorer as required by your laboratory procedures.
+
+## SQLite access
+
+Supported SQLite evidence is opened read-only where implemented by the parser. The purpose is examination, not modification of source databases.
+
+## Registry and Recycle Bin
+
+`NTUSER.DAT` and `$Recycle.Bin` are correlation sources. Their presence can improve path/mount/deletion context but does not replace examination of the underlying OneDrive metadata.
+
+## ODL interpretation
+
+ODL is diagnostic/telemetry data. Field names and structures vary by OneDrive version, log version, event family, and available CStruct definitions.
+
+Treat `Description`, `Params`, and recovered CStruct fields as decoded interpretation of the binary payload. Use `Schema_Match` and `RAW_REMAINDER_HEX` to understand whether a CStruct completely described the parameter buffer.
+
+## `Event_ID` and `Provider_GUID`
+
+These fields are populated for supported records where the ODL structure exposes the candidate event metadata. Empty values do not necessarily mean the record lacks forensic value.
+
+## Partial CStruct data
+
+Do not treat a `Partial schema` or `Partial EOF` record as a complete parameter decode. The status is intentionally preserved so an examiner can distinguish decoded fields from bytes that still require reverse engineering.
+
+---
+
+# Troubleshooting
+
+## OneDrive logs menu is disabled
+
+Open **Options > Preferences** and enable **Enable ODL log parsing**, then save Preferences.
+
+## Log Entries is empty for a selected file
+
+Check that:
+
+1. ODL logs are loaded;
+2. **Enable ODL log correlation** is enabled;
+3. the selected file/folder has identifiers or values that can be correlated to available ODL records.
+
+Correlation is not guaranteed for every item.
+
+## ODL parsing is slow
+
+Try the default `Auto` settings first.
+
+If needed:
+
+- confirm **Workers** is set to Auto or an appropriate explicit value;
+- confirm **Parallel** is Auto or On;
+- compare with Parallel Off when diagnosing a parser discrepancy;
+- avoid verbose/debug logging unless needed because logging can add overhead.
+
+## A CStruct record contains `RAW_REMAINDER_HEX`
+
+This does not necessarily indicate a parser failure.
+
+Read `Schema_Match`:
+
+- `Partial schema` means the structure parsed successfully but extra bytes remained;
+- `Partial EOF` means the structure ran out of payload bytes and ODE recovered completed fields before the failure.
+
+Double-click `RAW_REMAINDER_HEX` to inspect the undecoded bytes.
+
+## A Log cell looks truncated
+
+The table intentionally limits long rendered cell text for performance. The underlying DataFrame keeps the full value. Double-click the cell to open the full cell-content viewer.
+
+## Theme changes do not look correct
+
+The current build refreshes ttk widgets and PandasTable cells/headers live. If a third-party or stale build does not update correctly:
+
+1. confirm you are running the intended executable/source tree;
+2. restart ODE after replacing modules;
+3. verify that no stale source copy is being imported from another environment.
+
+## Search returns a FileUsageSync or thumbnail result
+
+Auxiliary results may navigate to a OneDrive item or to the native FileUsage/thumbnail view. Correlation uses stable identifiers first and falls back to path/name relationships when needed.
+
+## Project save appears slow
+
+Large projects can contain extensive tree, log, FileUsage, thumbnail, and image data. The current project saver performs a cooperative GUI snapshot followed by background serialization. Watch the progress/status area and allow the save to complete.
+
+## Need to report an error
+
+Useful items to provide include:
+
+- OneDriveExplorer version;
+- the generated `ODE_error_*.log`, if present;
+- an exported Messages log;
+- CLI `--debug` log, when applicable;
+- artifact type and OneDrive version;
+- exact steps used to reproduce the issue.
+
+---
+
+# Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+O` | Open/load OneDrive profile |
+| `Ctrl+M` | Open Messages |
+| `Alt+0` | Unload/clear OneDrive metadata |
+| `Alt+2` | Load project |
+| `Alt+S` | Save current project when a project/save target is active |
+| `Alt+Down` | Expand folders for the selected navigation-tree item |
+| `Alt+Up` | Collapse folders for the selected navigation-tree item |
+| `Enter` in main search | Run global search |
+| `Enter` in Log quick Filter | Apply quick filter |
+| `Escape` in Log quick Filter | Clear quick filter |
+| `Enter` in column filter popup | Apply the active Values/Text Filters tab |
+| `Escape` in column filter popup | Close the popup |
+| `Escape` in Filter Editor | Cancel/close the editor |
+| `+` / `=` in Thumbnail Viewer | Zoom in |
+| `-` in Thumbnail Viewer | Zoom out |
+| `0` in Thumbnail Viewer | Reset to 100% |
+
+---
+
+# Credits
+
+## Author / Maintainer
+
+- **Brian Maloney** — OneDriveExplorer project author and maintainer  
+  GitHub: <https://github.com/Beercow>
+
+## ODL research / parser foundation
+
+- **Yogesh Khatri** — OneDrive ODL parsing research and implementation that forms an important foundation for OneDriveExplorer's ODL parser  
+  GitHub: <https://github.com/ydkhatri/OneDrive>
+
+## Development assistance
+
+- **OpenAI ChatGPT (GPT-5.6 Sol)** — used collaboratively during the 2026 development cycle for code review, refactoring, architecture design, debugging, testing, documentation, ODL/CStruct recovery work, log-filter design, PandasTable integration, and codebase cleanup assistance.
+
+All final design decisions, integration choices, testing, releases, and project ownership remain with the OneDriveExplorer maintainer.
