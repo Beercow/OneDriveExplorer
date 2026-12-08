@@ -26,12 +26,11 @@ import logging
 import codecs
 import json
 import ntpath
-import re
 import sqlite3
-from urllib.parse import quote
 from dissect import cstruct
 import pandas as pd
 from ode.utils import permissions, change_dtype
+from ode.evidence import EvidenceError, EvidenceMissingError, get_ledger, open_sqlite_evidence
 
 
 class ParseResult:
@@ -110,15 +109,11 @@ class SQLiteParser:
         parent = ntpath.dirname(normalized)
         return ntpath.basename(parent)
 
-    @staticmethod
-    def _sqlite_readonly_uri(path):
-        """Build a SQLite read-only URI from a Windows or POSIX-style path."""
-        if not path:
-            return None
-
-        value = str(path).replace('\\', '/')
-        prefix = 'file:/' if re.match(r'^[A-Za-z]:/', value) else 'file:'
-        return f"{prefix}{quote(value, safe='/:')}?mode=ro"
+    def _reset_sync_engine(self):
+        self.df = pd.DataFrame()
+        self.df_scope = pd.DataFrame()
+        self.graphMetadata = pd.DataFrame(columns=['resourceID', 'Metadata'])
+        self.scopeID = []
 
     def parse_sql(self, sql_dir=False, sedb=False, sddb=False):
         if sql_dir:
@@ -136,15 +131,14 @@ class SQLiteParser:
             source_name = ntpath.basename(str(sedb_path or sddb_path or ''))
             self.account = ntpath.splitext(source_name)[0] or 'Unknown'
 
-        sedb = self._sqlite_readonly_uri(sedb_path)
-        sddb = self._sqlite_readonly_uri(sddb_path)
-
         self.log.info(f'Start parsing {self.account}.')
 
+        sedb_evidence = None
         try:
-            if not sedb:
-                raise sqlite3.OperationalError('SyncEngineDatabase.db was not supplied')
-            SyncEngineDatabase = sqlite3.connect(sedb, uri=True)
+            if not sedb_path:
+                raise EvidenceMissingError('SyncEngineDatabase.db was not supplied')
+            sedb_evidence = open_sqlite_evidence(sedb_path)
+            SyncEngineDatabase = sedb_evidence.connection
             cursor = SyncEngineDatabase.execute("SELECT value FROM __oddbm_schema WHERE name = 'version'")
             schema_version = cursor.fetchall()[0][0]
 
@@ -241,25 +235,32 @@ class SQLiteParser:
                     self.graphMetadata = pd.DataFrame(columns=['resourceID', 'Metadata'])
 
             except Exception as e:
-                self.log.warning(f'Unable to parse {sedb_path}. {e}')
-                self.df = pd.DataFrame()
-                self.df_scope = pd.DataFrame()
-                self.graphMetadata = pd.DataFrame(columns=['resourceID', 'Metadata'])
-                self.scopeID = []
+                self.log.error(f'Unable to parse {sedb_path}. {e}')
+                get_ledger().record_failure(sedb_path, 'parse_error', str(e))
+                self._reset_sync_engine()
 
-            SyncEngineDatabase.close()
+        except EvidenceMissingError as e:
+            self.log.info(str(e))
+            self._reset_sync_engine()
 
-        except sqlite3.OperationalError:
-            self.log.info('SyncEngineDatabase.db does not exist')
-            self.df = pd.DataFrame()
-            self.df_scope = pd.DataFrame()
-            self.graphMetadata = pd.DataFrame(columns=['resourceID', 'Metadata'])
-            self.scopeID = []
+        except (EvidenceError, sqlite3.Error) as e:
+            # EvidenceError is already in the ledger; a query error on a
+            # verified copy (for example an unknown schema) is recorded here.
+            self.log.error(f'Unable to parse {sedb_path}. {e}')
+            if isinstance(e, sqlite3.Error) and sedb_evidence is not None:
+                get_ledger().record_failure(sedb_path, 'parse_error', str(e))
+            self._reset_sync_engine()
 
+        finally:
+            if sedb_evidence is not None:
+                sedb_evidence.close()
+
+        sddb_evidence = None
         try:
-            if not sddb:
-                raise sqlite3.OperationalError('SafeDelete.db was not supplied')
-            SafeDelete = sqlite3.connect(sddb, uri=True)
+            if not sddb_path:
+                raise EvidenceMissingError('SafeDelete.db was not supplied')
+            sddb_evidence = open_sqlite_evidence(sddb_path)
+            SafeDelete = sddb_evidence.connection
 
             try:
                 self.rbin_df = pd.read_sql_query("SELECT parentResourceId, resourceId, itemName, volumeId, fileId, notificationTime FROM items_moved_to_recycle_bin", SafeDelete)
@@ -299,14 +300,21 @@ class SQLiteParser:
                 self.rbin_df['volumeId'] = self.rbin_df['volumeId'].apply(lambda x: '{}{}{}{}-{}{}{}{}'.format(*format(x, '08x')).upper())
 
             except Exception as e:
-                self.log.warning(f'Unable to parse {sddb_path}. {e}')
+                self.log.error(f'Unable to parse {sddb_path}. {e}')
+                get_ledger().record_failure(sddb_path, 'parse_error', str(e))
                 self.rbin_df = pd.DataFrame()
 
-            SafeDelete.close()
-
-        except sqlite3.OperationalError:
-            self.log.info('SafeDelete.db does not exist')
+        except EvidenceMissingError as e:
+            self.log.info(str(e))
             self.rbin_df = pd.DataFrame()
+
+        except (EvidenceError, sqlite3.Error) as e:
+            self.log.error(f'Unable to open {sddb_path}. {e}')
+            self.rbin_df = pd.DataFrame()
+
+        finally:
+            if sddb_evidence is not None:
+                sddb_evidence.close()
 
         return ParseResult(
             self.df,

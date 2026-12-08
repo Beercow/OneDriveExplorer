@@ -23,11 +23,12 @@
 #
 
 import base64
-import hashlib
 import io
 import sqlite3
 import logging
+import os
 import pandas as pd
+from ode.evidence import EvidenceError, EvidenceMissingError, get_ledger, open_sqlite_evidence
 
 
 class ParseResult:
@@ -52,26 +53,10 @@ class SQLiteTableExporter:
     def set_db_path(self, db_path):
         self.db_path = db_path
 
-    def hash_file(self, file):
-        BUF_SIZE = 65536
-        sha1 = hashlib.sha1()
-
-        try:
-            with open(file, 'rb') as f:
-                while True:
-                    data = f.read(BUF_SIZE)
-                    if not data:
-                        break
-                    sha1.update(data)
-
-            return sha1.hexdigest()
-        except Exception:
-            return ''
-
     def get_thumbnails(self):
-        self.directory = self.db_path.rsplit('\\', 1)[0]
-        self.filename = self.db_path.split('\\')[-1]
-        self.hash = self.hash_file(self.db_path)
+        db_file = os.path.join(self.db_path, 'Microsoft.ListSync.Thumbnails.db')
+        self.directory = self.db_path
+        self.filename = 'Microsoft.ListSync.Thumbnails.db'
         self.account = self.db_path.replace('/', '\\').split('\\')[-3]
 
         query = """
@@ -105,15 +90,32 @@ class SQLiteTableExporter:
             ON tm.id = t.thumbnailMetadataRef;
         """
 
+        evidence = None
         try:
-            # Connect to the SQLite database
-            self.conn = sqlite3.connect(f'file:/{self.db_path}/Microsoft.ListSync.Thumbnails.db?mode=ro', uri=True)
+            # Open a verified working copy, never the evidence file itself
+            evidence = open_sqlite_evidence(db_file)
+            self.hash = evidence.sha256
+            self.conn = evidence.connection
 
             self.df = pd.read_sql_query(query, self.conn)
 
-        except sqlite3.OperationalError:
+        except EvidenceMissingError:
             self.log.info('Microsoft.ListSync.Thumbnails.db does not exist')
             self.df = pd.DataFrame()
+
+        except EvidenceError as e:
+            self.log.error(f'Unable to open {db_file}. {e}')
+            self.df = pd.DataFrame()
+
+        except Exception as e:
+            self.log.error(f'Unable to parse {db_file}. {e}')
+            if evidence is not None:
+                get_ledger().record_failure(db_file, 'parse_error', str(e))
+            self.df = pd.DataFrame()
+
+        finally:
+            if evidence is not None:
+                evidence.close()
 
         return ParseResult(
             self.df

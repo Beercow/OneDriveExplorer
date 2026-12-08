@@ -30,6 +30,7 @@ import pandas as pd
 import logging
 from urllib.parse import unquote
 from ode.utils import change_dtype
+from ode.evidence import EvidenceError, EvidenceMissingError, get_ledger, open_sqlite_evidence
 
 
 template_types = {
@@ -313,6 +314,7 @@ class SQLiteTableExporter:
             self.df_scope.rename(columns={"listCollectionItemID": "libraryType"}, inplace=True)
         except Exception as e:
             self.log.error(f'Error running query:, {e}')
+            get_ledger().record_failure(self.db_path, 'parse_error', f'Scope query: {e}')
             self.df_scope = pd.DataFrame()
 
     def get_a2od_mountpoints(self):
@@ -359,7 +361,8 @@ class SQLiteTableExporter:
             self.df_scope.drop(columns=["lastChangeToken_a2od"], inplace=True)
 
         except Exception as e:
-            self.log.warning(e)
+            self.log.error(f'Unable to read a2od_mountpoints in {self.db_path}. {e}')
+            get_ledger().record_failure(self.db_path, 'parse_error', f'a2od_mountpoints: {e}')
 
     def combine_duplicate_columns(self, df):
         if df.columns.is_unique:
@@ -405,9 +408,11 @@ class SQLiteTableExporter:
         self.filename = self.db_path.split('\\')[-1]
         self.account = self.db_path.replace('/', '\\').split('\\')[-3]
 
+        evidence = None
         try:
-            # Connect to the SQLite database
-            self.conn = sqlite3.connect(f'file:/{self.db_path}?mode=ro', uri=True)
+            # Open a verified working copy, never the evidence file itself
+            evidence = open_sqlite_evidence(self.db_path)
+            self.conn = evidence.connection
             self.conn.create_function("strtoll", 2, self.strtoll, deterministic=True)
             self.cursor = self.conn.cursor()
 
@@ -649,14 +654,25 @@ class SQLiteTableExporter:
                     df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
 
             except Exception as e:
-                self.log.warning(f'Unable to parse {self.db_path}. {e}')
+                self.log.error(f'Unable to parse {self.db_path}. {e}')
+                get_ledger().record_failure(self.db_path, 'parse_error', str(e))
                 df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
 
-            self.conn.close()
-
-        except sqlite3.OperationalError:
+        except EvidenceMissingError:
             self.log.info('Microsoft.ListSync.db does not exist')
             df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
+
+        except (EvidenceError, sqlite3.Error) as e:
+            # Query errors outside the inner block (scope tables) are parse
+            # failures on a verified copy; EvidenceError is already recorded.
+            self.log.error(f'Unable to parse {self.db_path}. {e}')
+            if isinstance(e, sqlite3.Error) and evidence is not None:
+                get_ledger().record_failure(self.db_path, 'parse_error', str(e))
+            df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
+
+        finally:
+            if evidence is not None:
+                evidence.close()
 
         ocr_db = df_list_sync[['resourceID', 'ListSync']]
         ocr_db = ocr_db[

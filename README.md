@@ -290,7 +290,11 @@ The Messages dialog provides access to application messages and allows them to b
 
 ## Forensic behavior
 
-- SQLite evidence databases are opened read-only where supported by the parser.
+- SQLite evidence databases are never opened in place. Opening a WAL-mode database directly, even read-only, can create or rewrite its `-shm` file and so change the evidence folder. Instead, each database and its `-wal`, `-shm` and `-journal` files are hashed (SHA-256), copied to a private working folder in the system temp directory, checked against the source hashes, and only the copy is opened read-only. The source files are hashed again after copying; if they changed (for example on a live system) the database is not parsed and the problem is reported. Working copies are deleted after parsing.
+- Data held only in the `-wal` file (recent changes not yet checkpointed into the main database) is included in the results.
+- Every export folder gets `OneDriveExplorer_evidence_manifest.json` and `.csv`, listing each SQLite input file with its path, size, SHA-256, modification time, verification status and, for `-wal` files, page size and frame count. The manifest covers the SQLite databases only; DAT settings, ODL logs, keystores, `NTUSER.DAT` and `$Recycle.Bin` inputs are not listed yet.
+- Read, verification and parse failures (including rows that could not be decoded) are recorded in the manifest with a reason. A database that is simply absent from a profile is listed as `missing` and is not counted as a failure.
+- The command line exits with code `1` when any evidence problem was recorded and prints the problems, and with code `2` when an input named with `--SYNC_ENGINE`, `--SAFE_DEL` or the other individual-input switches does not exist.
 - ODL CStruct parsing is bounded to each record's parameter buffer so recovery/remainder handling cannot consume the next ODL record.
 - Registry and recycle-bin sources are used for correlation rather than modifying source data.
 - GUI background parsing and serialization are separated from Tk widget updates to keep long-running work responsive and thread-safe.
@@ -320,6 +324,15 @@ Key package responsibilities:
 - `ode/helpers` — shared helpers and third-party integration patches
 
 See [ARCHITECTURE.md](./OneDriveExplorer/ARCHITECTURE.md) and [REFACTOR_SUMMARY.md](./OneDriveExplorer/REFACTOR_SUMMARY.md) for implementation details when those files are included in the source tree.
+
+### Tests
+
+Tests use small synthetic databases built at test time; no real OneDrive data is included. From the `OneDriveExplorer` folder:
+
+```bash
+python -m pip install -r requirements.txt pytest
+python -m pytest tests
+```
 
 ## Documentation
 

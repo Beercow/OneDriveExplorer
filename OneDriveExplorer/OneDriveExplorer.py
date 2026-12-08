@@ -40,6 +40,7 @@ from ode.app_meta import AUTHOR, EMAIL, VERSION, install_investigate_level
 from ode.utils import update_from_repo
 from ode.services.cli import CLIParsingManager
 from ode.console import ConsoleProgressRenderer, QueueConsoleLogHandler
+from ode.evidence import get_ledger, summarise_failures
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.simplefilter(action='ignore', category=FutureWarning)
@@ -188,6 +189,30 @@ def report_log(args):
     return log_path
 
 
+def report_evidence(output_dir):
+    """Write the evidence manifest and print any failures.
+
+    Returns True if the run had evidence failures or the manifest could not be
+    written, so the caller can exit non-zero.
+    """
+    ledger = get_ledger()
+    failed = False
+    try:
+        json_path, _csv_path = ledger.write_manifest(output_dir, tool_version=__version__)
+        print(f"Evidence manifest saved to {json_path}")
+    except OSError as exc:
+        print(f"\033[1;31mError: could not write the evidence manifest: {exc}\033[1;0m")
+        failed = True
+
+    problems = summarise_failures(ledger.records())
+    if problems:
+        failed = True
+        print(f"\033[1;31m{len(problems)} evidence problem(s); results may be incomplete:\033[1;0m")
+        for line in problems:
+            print(f"  {line}")
+    return failed
+
+
 def main():
     fields_to_check = [
         'SETTINGS_DAT',
@@ -294,6 +319,13 @@ def main():
     if args.LOGS is True and not (live_mode or profile_mode):
         parser.error("--LOGS without a path is only valid with --LIVE or --PROFILE.")
 
+    # An input named on the command line must exist; a missing one is an
+    # error, not an empty result.
+    for field in fields_to_check:
+        value = getattr(args, field)
+        if value and not os.path.isfile(value):
+            parser.error(f"--{field}: file not found: {value}")
+
     # Enforce dependency: --RECYCLE_BIN requires --REG_HIVE
     if args.RECYCLE_BIN and not args.REG_HIVE:
         parser.error("--RECYCLE_BIN requires --REG_HIVE to be specified.")
@@ -379,6 +411,8 @@ def main():
                 print(f"Debug log saved to {log_path}")
             log_error_and_exit(fatal_error_message, title="Thread Exception")
 
+    evidence_failed = report_evidence(args.output_dir) if should_parse else False
+
     if args.debug:
         if live_log_handler is not None:
             root_logger.removeHandler(live_log_handler)
@@ -386,7 +420,7 @@ def main():
         log_path = report_log(args)
         print(f"Debug log saved to {log_path}")
 
-    sys.exit()
+    sys.exit(1 if evidence_failed else 0)
 
 
 if __name__ == '__main__':
