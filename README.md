@@ -315,13 +315,14 @@ A `-wal` file keeps every version of a page written since it was last reset, not
 | `not_in_current` | No row with that rowid exists now (deleted, or moved) |
 | `unmatched` | The row could not be tied to one table; values are listed as `col0`, `col1`, ... |
 
-Rows identical to the current database are counted in the manifest but not listed. Each recovered row records:
+Rows identical to the current database are counted in the manifest (once per distinct row) but not listed. Values lost to unread overflow pages are not compared, so a large row is not reported just because part of it could not be read. Each recovered row records:
 
 - `frame_states`: `committed_superseded` (committed, later replaced), `uncommitted` (written by a transaction that never committed) or `outside_valid_chain` (left from an earlier WAL generation or after a checksum failure: the least certain);
-- `table_match`: `page_and_shape` (the page belongs to that table now and the record fits) or `shape_only` (only one table has that number of columns);
-- the frame and page numbers, the database and WAL paths with their SHA-256, and `truncated` when part of the row was on overflow pages that were not read (those values are empty).
+- `table_match`, strongest first: `page_and_shape` (the page belongs to that table now, the record has the same number of columns and every value fits the column types), `page_shorter_record` (as before but with fewer values, as for rows written before a column was added), `shape_only` (exactly one table has that number of columns with fitting types) or `unknown` (the row is listed as `unmatched`). A page that has been reused by another table does not get a page match for the old rows when their values do not fit;
+- the frame and page numbers, the database and WAL paths with their SHA-256, and `truncated` when part of the row was on overflow pages that were not read (those values are empty);
+- `undecodable_text` when some text was not valid in the database's encoding. Those values are given as hex bytes (`x'...'`), never altered. Blobs are also given as hex.
 
-The schema table `sqlite_master` is included, so dropped tables and changed definitions can show up. Tables declared `WITHOUT ROWID` are not decoded. The manifest lists, for each WAL, how many frames were valid, superseded, decoded and reported.
+The schema table `sqlite_master` is included, so dropped tables and changed definitions can show up; it is matched only by its own pages, never by shape. Tables declared `WITHOUT ROWID` are not decoded. The manifest lists, for each WAL, how many frames there were in each state (committed and superseded, uncommitted, outside the valid chain), and how many cells were decoded, undecodable and reported. Pages are read from the WAL one at a time, so large WAL files do not need to fit in memory.
 
 Recovered rows are rebuilt from page images. Treat them as leads to verify against the source, not as the database as SQLite presents it.
 

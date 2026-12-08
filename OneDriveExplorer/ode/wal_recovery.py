@@ -54,6 +54,7 @@ import sqlite3
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import BinaryIO
 
 log = logging.getLogger(__name__)
 
@@ -70,10 +71,16 @@ COMMITTED_SUPERSEDED = "committed_superseded"   # committed, later replaced
 UNCOMMITTED = "uncommitted"                     # valid frame after the last commit
 OUTSIDE_CHAIN = "outside_valid_chain"           # stale generation or bad checksum
 
-# How a recovered row was tied to a table.
-MATCH_PAGE_AND_SHAPE = "page_and_shape"   # page is in the table's current tree and the record fits
-MATCH_SHAPE_ONLY = "shape_only"           # only one table has a matching column count
-MATCH_UNKNOWN = "unknown"                 # no single table fits; values still reported
+# How a recovered row was tied to a table, from strongest to weakest.
+MATCH_PAGE_AND_SHAPE = "page_and_shape"          # page in the table's current tree; same column
+                                                 # count and every value fits the column types
+MATCH_PAGE_SHORTER = "page_shorter_record"       # as above but fewer values than columns, as for
+                                                 # rows written before ALTER TABLE ADD COLUMN
+MATCH_SHAPE_ONLY = "shape_only"                  # page not in any table now; exactly one table has
+                                                 # this column count with fitting types
+MATCH_UNKNOWN = "unknown"                        # no single table fits; values still reported
+
+SCHEMA_TABLE = "sqlite_master"
 
 
 class WalRecoveryError(Exception):
@@ -87,7 +94,7 @@ class WalFrame:
     commit_size: int      # non-zero on the last frame of a transaction
     salt_ok: bool
     checksum_ok: bool
-    data: bytes
+    offset: int           # file offset of the page image (not kept in memory)
     state: str = ""       # current, committed_superseded, uncommitted, outside_valid_chain
 
 
@@ -97,12 +104,14 @@ class WalSummary:
     frames: int = 0
     valid_frames: int = 0
     committed_frames: int = 0
-    superseded_frames: int = 0
+    committed_superseded_frames: int = 0
+    uncommitted_frames: int = 0
+    outside_chain_frames: int = 0
     leaf_pages_decoded: int = 0
     other_pages_skipped: int = 0
     cells_decoded: int = 0
     cells_undecodable: int = 0
-    rows_identical_to_current: int = 0
+    unique_rows_identical_to_current: int = 0
     rows_reported: int = 0
 
 
@@ -115,11 +124,20 @@ class RecoveredRow:
     frame_states: str             # ';'-joined, best state first
     frames: str                   # ';'-joined frame indices
     pages: str                    # ';'-joined page numbers
-    truncated: bool               # payload continued on overflow pages not read
+    truncated: bool               # part of the row was on overflow pages that were not read
+    undecodable_text: bool        # some text was not valid in the database encoding;
+                                  # those values are given as hex bytes
     values: dict = field(default_factory=dict)
 
     def values_json(self) -> str:
-        return json.dumps(self.values, ensure_ascii=False, default=str, sort_keys=False)
+        return json.dumps(self.values, ensure_ascii=False, sort_keys=False)
+
+
+@dataclass
+class DecodedRecord:
+    values: list
+    truncated: set        # indices of values lost to unread overflow pages
+    bad_text: set         # indices of text values kept as raw bytes
 
 
 # ---------------------------------------------------------------------------
@@ -134,49 +152,59 @@ def _checksum(data: bytes, s0: int, s1: int, big_endian: bool) -> tuple[int, int
 
 
 def read_wal(path: Path) -> tuple[int, list[WalFrame]]:
-    """Read every frame of a WAL file and validate the checksum chain.
+    """Read every frame header of a WAL file and validate the checksum chain.
 
-    Returns ``(page_size, frames)``.  Frames after the first salt or checksum
-    failure are still returned, marked as outside the valid chain.
+    Pages are read one at a time and not kept; use :func:`read_frame_page` to
+    read a frame's page again.  Returns ``(page_size, frames)``.  Frames after
+    the first salt or checksum failure are still returned, marked as outside
+    the valid chain.
     """
-    data = Path(path).read_bytes()
-    if len(data) < WAL_HEADER_SIZE:
-        raise WalRecoveryError("WAL file is shorter than its header")
+    with open(path, "rb") as handle:
+        header = handle.read(WAL_HEADER_SIZE)
+        if len(header) < WAL_HEADER_SIZE:
+            raise WalRecoveryError("WAL file is shorter than its header")
 
-    magic, _version, page_size, _seq, salt1, salt2, hc0, hc1 = struct.unpack(">8I", data[:32])
-    if magic not in (WAL_MAGIC_LE, WAL_MAGIC_BE):
-        raise WalRecoveryError("WAL header magic number is not valid")
-    if page_size == 1:
-        page_size = 65536
-    if page_size < 512 or page_size > 65536 or page_size & (page_size - 1):
-        raise WalRecoveryError(f"WAL header page size {page_size} is not valid")
+        magic, _version, page_size, _seq, salt1, salt2, hc0, hc1 = struct.unpack(">8I", header)
+        if magic not in (WAL_MAGIC_LE, WAL_MAGIC_BE):
+            raise WalRecoveryError("WAL header magic number is not valid")
+        if page_size == 1:
+            page_size = 65536
+        if page_size < 512 or page_size > 65536 or page_size & (page_size - 1):
+            raise WalRecoveryError(f"WAL header page size {page_size} is not valid")
 
-    big_endian = magic == WAL_MAGIC_BE
-    s0, s1 = _checksum(data[:24], 0, 0, big_endian)
-    chain_ok = (s0, s1) == (hc0, hc1)
+        big_endian = magic == WAL_MAGIC_BE
+        s0, s1 = _checksum(header[:24], 0, 0, big_endian)
+        chain_ok = (s0, s1) == (hc0, hc1)
 
-    frames: list[WalFrame] = []
-    frame_size = FRAME_HEADER_SIZE + page_size
-    offset = WAL_HEADER_SIZE
-    index = 0
-    while offset + frame_size <= len(data):
-        header = data[offset:offset + FRAME_HEADER_SIZE]
-        page = data[offset + FRAME_HEADER_SIZE:offset + frame_size]
-        page_no, commit_size, f_salt1, f_salt2, fc0, fc1 = struct.unpack(">6I", header)
-        salt_ok = (f_salt1, f_salt2) == (salt1, salt2)
-        checksum_ok = False
-        if chain_ok and salt_ok:
-            n0, n1 = _checksum(header[:8], s0, s1, big_endian)
-            n0, n1 = _checksum(page, n0, n1, big_endian)
-            checksum_ok = (n0, n1) == (fc0, fc1)
-            if checksum_ok:
-                s0, s1 = n0, n1
-        if not (salt_ok and checksum_ok):
-            chain_ok = False  # SQLite stops at the first bad frame
-        frames.append(WalFrame(index, page_no, commit_size, salt_ok, checksum_ok and chain_ok, page))
-        offset += frame_size
-        index += 1
+        frames: list[WalFrame] = []
+        offset = WAL_HEADER_SIZE
+        index = 0
+        while True:
+            frame_header = handle.read(FRAME_HEADER_SIZE)
+            page = handle.read(page_size)
+            if len(frame_header) < FRAME_HEADER_SIZE or len(page) < page_size:
+                break  # a partial frame at the end is not a frame
+            page_no, commit_size, f_salt1, f_salt2, fc0, fc1 = struct.unpack(">6I", frame_header)
+            salt_ok = (f_salt1, f_salt2) == (salt1, salt2)
+            checksum_ok = False
+            if chain_ok and salt_ok:
+                n0, n1 = _checksum(frame_header[:8], s0, s1, big_endian)
+                n0, n1 = _checksum(page, n0, n1, big_endian)
+                checksum_ok = (n0, n1) == (fc0, fc1)
+                if checksum_ok:
+                    s0, s1 = n0, n1
+            if not (salt_ok and checksum_ok):
+                chain_ok = False  # SQLite stops at the first bad frame
+            frames.append(WalFrame(index, page_no, commit_size, salt_ok, checksum_ok,
+                                   offset + FRAME_HEADER_SIZE))
+            offset += FRAME_HEADER_SIZE + page_size
+            index += 1
     return page_size, frames
+
+
+def read_frame_page(handle: BinaryIO, frame: WalFrame, page_size: int) -> bytes:
+    handle.seek(frame.offset)
+    return handle.read(page_size)
 
 
 def classify_frames(frames: list[WalFrame]) -> dict[int, WalFrame]:
@@ -229,7 +257,11 @@ def _signed(value: int, bits: int) -> int:
 
 
 def _serial_value(serial: int, buf: bytes, pos: int, encoding: str):
-    """Decode one record value.  Returns (value, length)."""
+    """Decode one record value.  Returns (value, length, bad_text).
+
+    Blobs are returned as bytes.  Text that is not valid in ``encoding`` is
+    returned as its raw bytes with ``bad_text`` set, never altered.
+    """
     sizes = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 8, 7: 8, 8: 0, 9: 0}
     if serial in sizes:
         size = sizes[serial]
@@ -237,31 +269,34 @@ def _serial_value(serial: int, buf: bytes, pos: int, encoding: str):
             raise IndexError("value runs past the payload")
         raw = buf[pos:pos + size]
         if serial == 0:
-            return None, 0
+            return None, 0, False
         if serial == 8:
-            return 0, 0
+            return 0, 0, False
         if serial == 9:
-            return 1, 0
+            return 1, 0, False
         if serial == 7:
-            return struct.unpack(">d", raw)[0], size
-        return _signed(int.from_bytes(raw, "big"), size * 8), size
+            return struct.unpack(">d", raw)[0], size, False
+        return _signed(int.from_bytes(raw, "big"), size * 8), size, False
     if serial in (10, 11):
         raise ValueError(f"reserved serial type {serial}")
-    if serial % 2 == 0:
-        size = (serial - 12) // 2
-        if pos + size > len(buf):
-            raise IndexError("value runs past the payload")
-        return "x'" + buf[pos:pos + size].hex() + "'", size
-    size = (serial - 13) // 2
+    size = (serial - 12) // 2 if serial % 2 == 0 else (serial - 13) // 2
     if pos + size > len(buf):
         raise IndexError("value runs past the payload")
-    return buf[pos:pos + size].decode(encoding, errors="replace"), size
+    raw = bytes(buf[pos:pos + size])
+    if serial % 2 == 0:
+        return raw, size, False
+    try:
+        return raw.decode(encoding), size, False
+    except UnicodeDecodeError:
+        return raw, size, True
 
 
-def decode_record(payload: bytes, encoding: str, truncated: bool) -> list:
-    """Decode a record.  Values past a truncated payload become ``None``.
+def decode_record(payload: bytes, encoding: str, truncated: bool) -> DecodedRecord:
+    """Decode a record.
 
-    Raises ValueError/IndexError if the record header itself is malformed.
+    Values that lie past a truncated payload are ``None`` and listed in
+    ``truncated``.  Raises ValueError/IndexError if the record header itself
+    is malformed.
     """
     header_size, pos = _varint(payload, 0)
     if header_size < 1 or header_size > len(payload):
@@ -273,19 +308,23 @@ def decode_record(payload: bytes, encoding: str, truncated: bool) -> list:
     if pos != header_size:
         raise ValueError("record header does not end where its size says")
 
-    values = []
+    record = DecodedRecord([], set(), set())
     body = header_size
-    for serial in serials:
+    for index, serial in enumerate(serials):
         try:
-            value, size = _serial_value(serial, payload, body, encoding)
+            value, size, bad = _serial_value(serial, payload, body, encoding)
         except IndexError:
             if not truncated:
                 raise
-            value, size = None, 0
+            record.values.append(None)
+            record.truncated.add(index)
             body = len(payload)
-        values.append(value)
+            continue
+        if bad:
+            record.bad_text.add(index)
+        record.values.append(value)
         body += size
-    return values
+    return record
 
 
 def _local_payload(payload_size: int, usable: int) -> int:
@@ -330,21 +369,58 @@ def _interior_children(page: bytes, page_no: int) -> list[int]:
 
 
 # ---------------------------------------------------------------------------
-# Recovery
+# Tables and type affinity
+
+def _affinity(declared: str) -> str:
+    """SQLite's column affinity rules (https://sqlite.org/datatype3.html 3.1)."""
+    declared = (declared or "").upper()
+    if "INT" in declared:
+        return "INTEGER"
+    if any(word in declared for word in ("CHAR", "CLOB", "TEXT")):
+        return "TEXT"
+    if "BLOB" in declared or not declared:
+        return "BLOB"
+    if any(word in declared for word in ("REAL", "FLOA", "DOUB")):
+        return "REAL"
+    return "NUMERIC"
+
+
+def _fits(value, affinity: str) -> bool:
+    """Could SQLite have stored ``value`` in a column with this affinity?
+
+    The useful test is TEXT: SQLite turns numbers stored there into text, so
+    an integer or real value cannot come from a TEXT column.
+    """
+    if value is None or isinstance(value, bytes) or affinity in ("BLOB", "NUMERIC", "INTEGER", "REAL"):
+        return True
+    if affinity == "TEXT":
+        return isinstance(value, str)
+    return True
+
 
 @dataclass
 class _Table:
     name: str
     rootpage: int
     columns: list[str]
+    affinities: list[str]
     ipk: int | None       # index of an INTEGER PRIMARY KEY column (stored as NULL)
     pages: set = field(default_factory=set)
 
+    def fits(self, record: DecodedRecord) -> bool:
+        if len(record.values) > len(self.columns):
+            return False
+        return all(
+            _fits(value, self.affinities[i])
+            for i, value in enumerate(record.values)
+            if i not in record.truncated and i != self.ipk)
+
 
 def _tables(connection: sqlite3.Connection) -> list[_Table]:
-    # The schema table itself: older versions of page 1 can show dropped
-    # tables and changed definitions.
-    tables = [_Table("sqlite_master", 1, ["type", "name", "tbl_name", "rootpage", "sql"], None)]
+    # The schema table itself: older versions of its pages can show dropped
+    # tables and changed definitions.  It is matched by page only.
+    tables = [_Table(SCHEMA_TABLE, 1, ["type", "name", "tbl_name", "rootpage", "sql"],
+                     ["TEXT", "TEXT", "TEXT", "INTEGER", "TEXT"], None)]
     rows = connection.execute(
         "SELECT name, rootpage, sql FROM sqlite_master WHERE type = 'table' AND rootpage > 0").fetchall()
     for name, rootpage, sql in rows:
@@ -352,17 +428,67 @@ def _tables(connection: sqlite3.Connection) -> list[_Table]:
             continue  # stored as index b-trees; not handled here
         info = connection.execute(f'PRAGMA table_info("{name.replace(chr(34), chr(34) * 2)}")').fetchall()
         columns = [row[1] for row in info]
+        affinities = [_affinity(row[2]) for row in info]
         pk = [row for row in info if row[5]]
         ipk = None
-        if len(pk) == 1 and pk[0][2].upper() == "INTEGER":
+        if len(pk) == 1 and (pk[0][2] or "").upper() == "INTEGER":
             ipk = pk[0][0]
-        tables.append(_Table(name, rootpage, columns, ipk))
+        tables.append(_Table(name, rootpage, columns, affinities, ipk))
     return tables
+
+
+def _match_table(page_no: int, record: DecodedRecord, owner: dict, tables: list):
+    count = len(record.values)
+    table = owner.get(page_no)
+    if table is not None and table.fits(record):
+        if count == len(table.columns):
+            return table, MATCH_PAGE_AND_SHAPE
+        return table, MATCH_PAGE_SHORTER
+    candidates = [t for t in tables
+                  if t.name != SCHEMA_TABLE and len(t.columns) == count and t.fits(record)]
+    if len(candidates) == 1:
+        return candidates[0], MATCH_SHAPE_ONLY
+    return None, MATCH_UNKNOWN
 
 
 def _encoding(db_header: bytes) -> str:
     code = struct.unpack(">I", db_header[56:60])[0]
     return {2: "utf-16-le", 3: "utf-16-be"}.get(code, "utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Recovery
+
+def _output_value(value):
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return "x'" + bytes(value).hex() + "'"
+    return value
+
+
+def _current_row(connection: sqlite3.Connection, table: _Table, rowid: int):
+    name = table.name.replace('"', '""')
+    row = connection.execute(f'SELECT * FROM "{name}" WHERE rowid = ?', (rowid,)).fetchone()
+    return list(row) if row is not None else None
+
+
+def _same_as_current(record: DecodedRecord, current: list) -> bool:
+    """True if every value that was actually decoded equals the current row.
+
+    Values lost to unread overflow pages are not compared: they are unknown,
+    not different.  A record written before ALTER TABLE ADD COLUMN is shorter
+    than the current row; only the columns it holds are compared.
+    """
+    if len(record.values) > len(current):
+        return False
+    for index, value in enumerate(record.values):
+        if index in record.truncated:
+            continue
+        now = current[index]
+        if isinstance(now, memoryview):
+            now = bytes(now)
+        if value != now:
+            return False
+    return True
 
 
 def recover_wal_rows(db_path: Path, wal_path: Path,
@@ -379,148 +505,120 @@ def recover_wal_rows(db_path: Path, wal_path: Path,
     current_frames = classify_frames(frames)
     summary.valid_frames = sum(1 for f in frames if f.checksum_ok)
     summary.committed_frames = sum(1 for f in frames if f.state in ("current", COMMITTED_SUPERSEDED))
+    summary.committed_superseded_frames = sum(1 for f in frames if f.state == COMMITTED_SUPERSEDED)
+    summary.uncommitted_frames = sum(1 for f in frames if f.state == UNCOMMITTED)
+    summary.outside_chain_frames = sum(1 for f in frames if f.state == OUTSIDE_CHAIN)
 
-    with open(db_path, "rb") as handle:
-        db_header = handle.read(100)
-    if len(db_header) == 100 and db_header.startswith(b"SQLite format 3\x00"):
-        db_page_size = struct.unpack(">H", db_header[16:18])[0]
-        db_page_size = 65536 if db_page_size == 1 else db_page_size
-        reserved = db_header[20]
-    else:
-        # A database whose content is still entirely in the WAL: page 1 of
-        # the WAL holds the header.
-        page_one = current_frames.get(1)
-        if page_one is None:
-            raise WalRecoveryError("database header not found in the database or the WAL")
-        db_header = page_one.data[:100]
-        db_page_size, reserved = page_size, db_header[20]
-    if db_page_size != page_size:
-        raise WalRecoveryError(f"WAL page size {page_size} differs from database page size {db_page_size}")
-    usable = page_size - reserved
-    encoding = _encoding(db_header)
+    with open(wal_path, "rb") as wal, open(db_path, "rb") as db:
+        db_header = db.read(100)
+        if len(db_header) == 100 and db_header.startswith(b"SQLite format 3\x00"):
+            db_page_size = struct.unpack(">H", db_header[16:18])[0]
+            db_page_size = 65536 if db_page_size == 1 else db_page_size
+        else:
+            # A database whose content is still entirely in the WAL: the
+            # current page 1 in the WAL holds the header.
+            page_one = current_frames.get(1)
+            if page_one is None:
+                raise WalRecoveryError("database header not found in the database or the WAL")
+            db_header = read_frame_page(wal, page_one, page_size)[:100]
+            db_page_size = page_size
+        if db_page_size != page_size:
+            raise WalRecoveryError(f"WAL page size {page_size} differs from database page size {db_page_size}")
+        usable = page_size - db_header[20]
+        encoding = _encoding(db_header)
 
-    def current_page(page_no: int) -> bytes:
-        frame = current_frames.get(page_no)
-        if frame is not None:
-            return frame.data
-        with open(db_path, "rb") as handle:
-            handle.seek((page_no - 1) * page_size)
-            return handle.read(page_size)
+        def current_page(page_no: int) -> bytes:
+            frame = current_frames.get(page_no)
+            if frame is not None:
+                return read_frame_page(wal, frame, page_size)
+            db.seek((page_no - 1) * page_size)
+            return db.read(page_size)
 
-    tables = _tables(connection)
-    owner: dict[int, _Table] = {}
-    for table in tables:
-        stack, seen = [table.rootpage], set()
-        while stack:
-            page_no = stack.pop()
-            if page_no in seen or page_no < 1:
-                continue
-            seen.add(page_no)
-            page = current_page(page_no)
-            if len(page) < page_size:
-                continue
-            try:
-                stack.extend(_interior_children(page, page_no))
-            except (IndexError, struct.error) as exc:
-                log.debug("Table %s page %d: interior page unreadable: %s", table.name, page_no, exc)
-        table.pages = seen
-        for page_no in seen:
-            owner[page_no] = table
-
-    # Older page versions: every frame that is not the current one.
-    superseded = [f for f in frames if f.state != "current"]
-    summary.superseded_frames = len(superseded)
-
-    collected: dict[tuple, RecoveredRow] = {}
-    state_rank = {COMMITTED_SUPERSEDED: 0, UNCOMMITTED: 1, OUTSIDE_CHAIN: 2}
-    for frame in superseded:
-        page = frame.data
-        base = 100 if frame.page_no == 1 else 0
-        if page[base] != PAGE_LEAF_TABLE:
-            summary.other_pages_skipped += 1
-            continue
-        summary.leaf_pages_decoded += 1
-        try:
-            cells = list(table_leaf_cells(page, frame.page_no, usable))
-        except (IndexError, ValueError, struct.error) as exc:
-            summary.cells_undecodable += 1
-            log.debug("Frame %d page %d: cell array unreadable: %s", frame.index, frame.page_no, exc)
-            continue
-
-        for rowid, payload, truncated in cells:
-            try:
-                values = decode_record(payload, encoding, truncated)
-            except (IndexError, ValueError, struct.error, UnicodeDecodeError) as exc:
-                summary.cells_undecodable += 1
-                log.debug("Frame %d page %d rowid %d: record unreadable: %s",
-                          frame.index, frame.page_no, rowid, exc)
-                continue
-            summary.cells_decoded += 1
-
-            table, match = _match_table(frame.page_no, len(values), owner, tables)
-            if table is not None:
-                columns = table.columns
-                if table.ipk is not None and table.ipk < len(values) and values[table.ipk] is None:
-                    values[table.ipk] = rowid
-                # Records written before ALTER TABLE ADD COLUMN are shorter.
-                named = {columns[i] if i < len(columns) else f"col{i}": v for i, v in enumerate(values)}
-                current = _current_row(connection, table, rowid)
-                if current is not None and _same(values, current):
-                    summary.rows_identical_to_current += 1
+        tables = _tables(connection)
+        owner: dict[int, _Table] = {}
+        for table in tables:
+            stack, seen = [table.rootpage], set()
+            while stack:
+                page_no = stack.pop()
+                if page_no in seen or page_no < 1:
                     continue
-                row_state = "older_version" if current is not None else "not_in_current"
-                table_name = table.name
-            else:
-                named = {f"col{i}": v for i, v in enumerate(values)}
-                row_state = "unmatched"  # no table to compare with
-                table_name = ""
+                seen.add(page_no)
+                page = current_page(page_no)
+                if len(page) < page_size:
+                    continue
+                try:
+                    stack.extend(_interior_children(page, page_no))
+                except (IndexError, struct.error) as exc:
+                    log.debug("Table %s page %d: interior page unreadable: %s", table.name, page_no, exc)
+            table.pages = seen
+            for page_no in seen:
+                owner.setdefault(page_no, table)
 
-            key = (table_name, rowid, json.dumps(named, default=str, sort_keys=True))
-            existing = collected.get(key)
-            if existing is None:
-                collected[key] = RecoveredRow(
-                    table=table_name, table_match=match, rowid=rowid, row_state=row_state,
-                    frame_states=frame.state, frames=str(frame.index), pages=str(frame.page_no),
-                    truncated=truncated, values=named)
-            else:
-                states = set(existing.frame_states.split(";")) | {frame.state}
-                existing.frame_states = ";".join(sorted(states, key=state_rank.get))
-                existing.frames += f";{frame.index}"
-                if str(frame.page_no) not in existing.pages.split(";"):
-                    existing.pages += f";{frame.page_no}"
-                existing.truncated = existing.truncated or truncated
+        collected: dict[tuple, RecoveredRow] = {}
+        identical: set[tuple] = set()
+        state_rank = {COMMITTED_SUPERSEDED: 0, UNCOMMITTED: 1, OUTSIDE_CHAIN: 2}
+        for frame in frames:
+            if frame.state == "current":
+                continue
+            page = read_frame_page(wal, frame, page_size)
+            base = 100 if frame.page_no == 1 else 0
+            if page[base] != PAGE_LEAF_TABLE:
+                summary.other_pages_skipped += 1
+                continue
+            summary.leaf_pages_decoded += 1
+            try:
+                cells = list(table_leaf_cells(page, frame.page_no, usable))
+            except (IndexError, ValueError, struct.error) as exc:
+                summary.cells_undecodable += 1
+                log.debug("Frame %d page %d: cell array unreadable: %s", frame.index, frame.page_no, exc)
+                continue
 
+            for rowid, payload, truncated in cells:
+                try:
+                    record = decode_record(payload, encoding, truncated)
+                except (IndexError, ValueError, struct.error) as exc:
+                    summary.cells_undecodable += 1
+                    log.debug("Frame %d page %d rowid %d: record unreadable: %s",
+                              frame.index, frame.page_no, rowid, exc)
+                    continue
+                summary.cells_decoded += 1
+
+                table, match = _match_table(frame.page_no, record, owner, tables)
+                values = list(record.values)
+                if table is not None:
+                    if table.ipk is not None and table.ipk < len(values) and values[table.ipk] is None:
+                        values[table.ipk] = rowid
+                    record.values = values
+                    columns = table.columns
+                    named = {columns[i]: _output_value(v) for i, v in enumerate(values)}
+                    key = (table.name, rowid, json.dumps(named, sort_keys=True))
+                    current = _current_row(connection, table, rowid)
+                    if current is not None and _same_as_current(record, current):
+                        identical.add(key)
+                        continue
+                    row_state = "older_version" if current is not None else "not_in_current"
+                    table_name = table.name
+                else:
+                    named = {f"col{i}": _output_value(v) for i, v in enumerate(values)}
+                    key = ("", rowid, json.dumps(named, sort_keys=True))
+                    row_state = "unmatched"  # no table to compare with
+                    table_name = ""
+
+                existing = collected.get(key)
+                if existing is None:
+                    collected[key] = RecoveredRow(
+                        table=table_name, table_match=match, rowid=rowid, row_state=row_state,
+                        frame_states=frame.state, frames=str(frame.index), pages=str(frame.page_no),
+                        truncated=bool(record.truncated), undecodable_text=bool(record.bad_text),
+                        values=named)
+                else:
+                    states = set(existing.frame_states.split(";")) | {frame.state}
+                    existing.frame_states = ";".join(sorted(states, key=state_rank.get))
+                    existing.frames += f";{frame.index}"
+                    if str(frame.page_no) not in existing.pages.split(";"):
+                        existing.pages += f";{frame.page_no}"
+
+    summary.unique_rows_identical_to_current = len(identical)
     rows = sorted(collected.values(), key=lambda r: (r.table, r.rowid, r.frames))
     summary.rows_reported = len(rows)
     return rows, summary
-
-
-def _match_table(page_no: int, value_count: int, owner: dict, tables: list):
-    table = owner.get(page_no)
-    if table is not None and value_count <= len(table.columns):
-        return table, MATCH_PAGE_AND_SHAPE
-    candidates = [t for t in tables if len(t.columns) == value_count]
-    if len(candidates) == 1:
-        return candidates[0], MATCH_SHAPE_ONLY
-    return None, MATCH_UNKNOWN
-
-
-def _current_row(connection: sqlite3.Connection, table: _Table, rowid: int):
-    name = table.name.replace('"', '""')
-    row = connection.execute(f'SELECT * FROM "{name}" WHERE rowid = ?', (rowid,)).fetchone()
-    return list(row) if row is not None else None
-
-
-def _normalise(value):
-    if isinstance(value, (bytes, memoryview)):
-        return "x'" + bytes(value).hex() + "'"
-    return value
-
-
-def _same(recovered: list, current: list) -> bool:
-    # A record written before ALTER TABLE ADD COLUMN is shorter than the
-    # current row; compare only the columns the recovered record holds.
-    current = [_normalise(v) for v in current]
-    if len(recovered) > len(current):
-        return False
-    return recovered == current[:len(recovered)]

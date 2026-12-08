@@ -240,7 +240,7 @@ class EvidenceLedger:
         path = output / RECOVERED_BASENAME
         names = ["database_path", "database_sha256", "wal_path", "wal_sha256", "table",
                  "table_match", "rowid", "row_state", "frame_states", "frames", "pages",
-                 "truncated", "values_json"]
+                 "truncated", "undecodable_text", "values_json"]
         with open(path, "w", encoding="utf-8", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=names)
             writer.writeheader()
@@ -259,6 +259,7 @@ class EvidenceLedger:
                         "frames": row.frames,
                         "pages": row.pages,
                         "truncated": row.truncated,
+                        "undecodable_text": row.undecodable_text,
                         "values_json": row.values_json(),
                     })
         return path

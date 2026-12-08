@@ -21,6 +21,7 @@ from ode.evidence import EvidenceLedger, open_sqlite_evidence, set_wal_recovery
 from ode.wal_recovery import (
     COMMITTED_SUPERSEDED,
     MATCH_PAGE_AND_SHAPE,
+    MATCH_PAGE_SHORTER,
     OUTSIDE_CHAIN,
     UNCOMMITTED,
     classify_frames,
@@ -105,7 +106,7 @@ def test_changed_and_deleted_rows_are_recovered(tmp_path, ledger):
         assert row.frame_states == COMMITTED_SUPERSEDED
         assert row.truncated is False
     # Rows identical to the current database are counted, not reported.
-    assert result.summary.rows_identical_to_current > 0
+    assert result.summary.unique_rows_identical_to_current > 0
     assert result.database_sha256 and result.wal_sha256
     assert result.wal_path.endswith("Synthetic.db-wal")
 
@@ -323,3 +324,95 @@ def test_cli_without_flag_writes_no_recovered_rows(tmp_path):
     assert not (out / "OneDriveExplorer_wal_recovered.csv").exists()
     manifest = json.loads((out / "OneDriveExplorer_evidence_manifest.json").read_text(encoding="utf-8"))
     assert manifest["wal_recovery_enabled"] is False
+
+
+# ---- Review fixes ------------------------------------------------------------
+
+def test_unchanged_overflowing_row_is_not_reported(tmp_path, ledger):
+    # The big row's leaf page is rewritten when its neighbour changes; the big
+    # row itself is unchanged and must not be reported as an older version.
+    w = Writer(tmp_path / "build")
+    w.run(FILES,
+          f"INSERT INTO files (name, size) VALUES ('{'B' * 9000}', 1)",
+          "INSERT INTO files (name, size) VALUES ('Small.txt', 2)",
+          "UPDATE files SET size = 3 WHERE id = 2")
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    rows = _by_rowid(_recover(db, ledger, tmp_path))
+
+    assert 1 not in rows
+    assert rows[2].row_state == "older_version" and rows[2].values["size"] == 2
+
+
+def test_rows_from_a_reused_page_are_not_credited_to_the_new_table(tmp_path, ledger):
+    w = Writer(tmp_path / "build")
+    # Five integer columns: also the shape of sqlite_master, which must not
+    # be matched by shape.
+    w.run("CREATE TABLE old_counts (a INTEGER, b INTEGER, c INTEGER, d INTEGER, e INTEGER)")
+    for i in range(20):
+        w.run(f"INSERT INTO old_counts VALUES ({i}, {i + 1}, {i + 2}, {i + 3}, {i + 4})")
+    w.run("DROP TABLE old_counts",
+          "CREATE TABLE notes (title TEXT, body TEXT, tag TEXT, owner TEXT, folder TEXT)")
+    for i in range(20):
+        w.run(f"INSERT INTO notes VALUES ('Note {i}', 'Body', 'tag', 'owner', 'folder')")
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    result = _recover(db, ledger, tmp_path)
+
+    old = [r for r in result.rows if r.table != "sqlite_master"
+           and all(isinstance(v, int) for v in r.values.values())]
+    assert old, "rows of the dropped table were not recovered at all"
+    for row in old:
+        assert row.table == "" and row.table_match == "unknown" and row.row_state == "unmatched"
+    assert not [r for r in result.rows if r.table == "notes"]
+    for row in result.rows:
+        if row.table == "sqlite_master":
+            assert row.table_match in (MATCH_PAGE_AND_SHAPE, MATCH_PAGE_SHORTER)
+
+
+def test_invalid_text_is_kept_as_bytes_and_flagged(tmp_path, ledger):
+    w = Writer(tmp_path / "build")
+    w.run(FILES, "INSERT INTO files (name, size) VALUES (CAST(x'41ff42' AS TEXT), 1)",
+          "DELETE FROM files")
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    [row] = _by_rowid(_recover(db, ledger, tmp_path)).values()
+
+    assert row.undecodable_text is True
+    assert row.values["name"] == "x'41ff42'"
+
+
+def test_frames_are_not_held_in_memory(tmp_path):
+    w = Writer(tmp_path / "build")
+    w.run(FILES, "INSERT INTO files (name, size) VALUES ('A', 1)")
+    db = w.capture(tmp_path / "copy")
+    w.close()
+
+    _, frames = read_wal(Path(f"{db}-wal"))
+
+    assert frames and all(not hasattr(f, "data") for f in frames)
+
+
+def test_identical_rows_are_counted_once_and_frames_by_state(tmp_path, ledger):
+    w = Writer(tmp_path / "build")
+    w.run(FILES, "INSERT INTO files (name, size) VALUES ('Stable.txt', 1)",
+          "INSERT INTO files (name, size) VALUES ('Changing.txt', 0)")
+    for size in (1, 2, 3, 4):
+        w.run(f"UPDATE files SET size = {size} WHERE id = 2")
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    result = _recover(db, ledger, tmp_path)
+    summary = result.summary
+
+    # 'Stable.txt' is unchanged on every older version of its page but is
+    # one row; at most sqlite_master's unchanged row is counted besides it.
+    assert 1 <= summary.unique_rows_identical_to_current <= 2
+    assert summary.committed_superseded_frames >= 4
+    non_current = (summary.committed_superseded_frames + summary.uncommitted_frames
+                   + summary.outside_chain_frames)
+    assert summary.committed_frames - summary.committed_superseded_frames + non_current == summary.frames
+    assert [r.values["size"] for r in result.rows if r.table == "files"] == [0, 1, 2, 3]
