@@ -11,7 +11,7 @@ import struct
 
 import pytest
 
-from conftest import build_database, build_wal_database, snapshot
+from conftest import build_database, build_hot_journal_database, build_wal_database, snapshot
 from ode import evidence
 from ode.evidence import (
     EvidenceError,
@@ -19,6 +19,7 @@ from ode.evidence import (
     EvidenceLedger,
     EvidenceMissingError,
     open_sqlite_evidence,
+    set_work_root,
     sha256_file,
     wal_info,
 )
@@ -153,11 +154,60 @@ def test_refuses_working_copy_inside_evidence_folder(tmp_path, ledger):
     evidence_dir = tmp_path / "evidence"
     db = build_database(evidence_dir / "Synthetic.db", ROWS)
     before = snapshot(evidence_dir)
+    entries_before = sorted(p.name for p in evidence_dir.iterdir())
 
     with pytest.raises(EvidenceError):
         open_sqlite_evidence(db, ledger=ledger, temp_root=evidence_dir)
 
+    # Nothing is created in the evidence folder, not even briefly.
     assert snapshot(evidence_dir) == before
+    assert sorted(p.name for p in evidence_dir.iterdir()) == entries_before
+    [failure] = ledger.failures()
+    assert failure.status == "open_error" and "--work-dir" in failure.detail
+
+
+def test_work_root_setting_is_used(tmp_path, ledger):
+    db = build_database(tmp_path / "evidence" / "Synthetic.db", ROWS)
+    work_root = tmp_path / "chosen-work-dir"
+    work_root.mkdir()
+    set_work_root(work_root)
+    try:
+        with open_sqlite_evidence(db, ledger=ledger) as handle:
+            assert handle.workdir.parent == work_root
+    finally:
+        set_work_root(None)
+
+
+def test_relative_path_is_recorded_as_absolute(tmp_path, ledger, monkeypatch):
+    build_database(tmp_path / "evidence" / "Synthetic.db", ROWS)
+    monkeypatch.chdir(tmp_path)
+
+    with open_sqlite_evidence("evidence/Synthetic.db", ledger=ledger, temp_root=tmp_path):
+        pass
+
+    [record] = ledger.records()
+    assert record.path == str(tmp_path / "evidence" / "Synthetic.db")
+
+
+def test_hot_rollback_journal_is_recovered_on_the_copy(tmp_path, ledger):
+    evidence_dir = tmp_path / "evidence"
+    db = build_hot_journal_database(evidence_dir / "Synthetic.db", work=tmp_path / "build")
+    before = snapshot(evidence_dir)
+
+    with open_sqlite_evidence(db, ledger=ledger, temp_root=tmp_path) as handle:
+        total, uncommitted = handle.connection.execute(
+            "SELECT count(*), sum(name LIKE 'UNCOMMITTED%') FROM items").fetchone()
+        # The connection stays read-only for the parsers.
+        with pytest.raises(sqlite3.OperationalError):
+            handle.connection.execute("DELETE FROM items")
+
+    # Only the committed state is visible, and the evidence is unchanged.
+    assert (total, uncommitted) == (50, 0)
+    assert snapshot(evidence_dir) == before
+    roles = {record.role: record for record in ledger.records()}
+    assert set(roles) == {"database", "journal"}
+    assert "Rollback journal present" in roles["database"].detail
+    assert ledger.failures() == []
 
 
 def test_sha256_file_matches_hashlib(tmp_path):

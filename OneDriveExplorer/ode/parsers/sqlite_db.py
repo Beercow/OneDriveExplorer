@@ -26,7 +26,6 @@ import logging
 import codecs
 import json
 import ntpath
-import sqlite3
 from dissect import cstruct
 import pandas as pd
 from ode.utils import permissions, change_dtype
@@ -140,7 +139,10 @@ class SQLiteParser:
             sedb_evidence = open_sqlite_evidence(sedb_path)
             SyncEngineDatabase = sedb_evidence.connection
             cursor = SyncEngineDatabase.execute("SELECT value FROM __oddbm_schema WHERE name = 'version'")
-            schema_version = cursor.fetchall()[0][0]
+            rows = cursor.fetchall()
+            if not rows:
+                raise ValueError("__oddbm_schema has no 'version' row; schema version unknown")
+            schema_version = rows[0][0]
 
             try:
                 if schema_version == 8:
@@ -243,11 +245,17 @@ class SQLiteParser:
             self.log.info(str(e))
             self._reset_sync_engine()
 
-        except (EvidenceError, sqlite3.Error) as e:
-            # EvidenceError is already in the ledger; a query error on a
-            # verified copy (for example an unknown schema) is recorded here.
+        except EvidenceError as e:
+            # Already recorded in the ledger by open_sqlite_evidence.
+            self.log.error(f'Unable to open {sedb_path}. {e}')
+            self._reset_sync_engine()
+
+        except Exception as e:
+            # Any other error is a parse failure on a verified copy (for
+            # example an unknown schema); an error while opening the copy was
+            # already recorded as open_error.
             self.log.error(f'Unable to parse {sedb_path}. {e}')
-            if isinstance(e, sqlite3.Error) and sedb_evidence is not None:
+            if sedb_evidence is not None:
                 get_ledger().record_failure(sedb_path, 'parse_error', str(e))
             self._reset_sync_engine()
 
@@ -308,8 +316,14 @@ class SQLiteParser:
             self.log.info(str(e))
             self.rbin_df = pd.DataFrame()
 
-        except (EvidenceError, sqlite3.Error) as e:
+        except EvidenceError as e:
             self.log.error(f'Unable to open {sddb_path}. {e}')
+            self.rbin_df = pd.DataFrame()
+
+        except Exception as e:
+            self.log.error(f'Unable to parse {sddb_path}. {e}')
+            if sddb_evidence is not None:
+                get_ledger().record_failure(sddb_path, 'parse_error', str(e))
             self.rbin_df = pd.DataFrame()
 
         finally:

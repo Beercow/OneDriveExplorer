@@ -65,6 +65,36 @@ def build_wal_database(target: Path, statements: list[str], *, keep_shm: bool = 
     return target
 
 
+def build_hot_journal_database(target: Path, *, work: Path, rows: int = 50) -> Path:
+    """Create a rollback-journal database captured mid-transaction.
+
+    ``rows`` committed rows are written, then an UPDATE large enough to spill
+    uncommitted pages into the database file is started, and the database and
+    its hot -journal are copied to ``target`` before the transaction ends.
+    """
+    work.mkdir(parents=True, exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    source = work / target.name
+    writer = sqlite3.connect(source, isolation_level=None)
+    try:
+        writer.execute("PRAGMA journal_mode=DELETE")
+        writer.execute("PRAGMA page_size=512")
+        writer.execute("PRAGMA cache_size=1")
+        writer.execute("CREATE TABLE items (name TEXT)")
+        writer.execute("BEGIN")
+        for i in range(rows):
+            writer.execute("INSERT INTO items VALUES (?)", (f"Committed file {i}.txt " + "x" * 200,))
+        writer.execute("COMMIT")
+        writer.execute("BEGIN")
+        writer.execute("UPDATE items SET name = 'UNCOMMITTED ' || name")
+        shutil.copyfile(source, target)
+        shutil.copyfile(f"{source}-journal", f"{target}-journal")
+        writer.execute("ROLLBACK")
+    finally:
+        writer.close()
+    return target
+
+
 def build_database(target: Path, statements: list[str]) -> Path:
     """Create an ordinary rollback-journal database with no sidecar files."""
     target.parent.mkdir(parents=True, exist_ok=True)

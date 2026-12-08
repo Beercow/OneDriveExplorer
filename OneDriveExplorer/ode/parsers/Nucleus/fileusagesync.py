@@ -44,17 +44,24 @@ class SQLiteTableExporter:
     def set_db_path(self, db_path):
         self.db_path = db_path
 
+    @staticmethod
+    def _decode_json(value):
+        # First, decode the double-escaped string, then parse the JSON.
+        return json.loads(value.encode().decode('unicode_escape'))
+
     def parse_json(self, value):
         # needs work
         try:
-            # First, decode the double-escaped string
-            value = value.encode().decode('unicode_escape')
-
-            # Now, parse the cleaned JSON
-            return json.loads(value)
+            return self._decode_json(value)
         except Exception as e:
             self.log.error("JSON parse error: %s", e)
             return None
+
+    def _database_file(self):
+        """Path of the database: db_path may be the file itself or its folder."""
+        if os.path.isdir(self.db_path):
+            return os.path.join(self.db_path, 'Microsoft.FileUsageSync.db')
+        return self.db_path
 
     def nest_dict(self, flat_dict):
         nested = {}
@@ -91,21 +98,33 @@ class SQLiteTableExporter:
             self.log.error("Database path not set. Use set_db_path() first.")
             return None
 
-        db_file = os.path.join(self.db_path, 'Microsoft.FileUsageSync.db')
+        db_file = self._database_file()
         evidence = None
         try:
             evidence = open_sqlite_evidence(db_file)
             self.conn = evidence.connection
             df = pd.read_sql_query(f"SELECT {column} FROM {table}", self.conn)
-            parsed = df[column].apply(self.parse_json)
-            dropped = int(parsed.isna().sum())
-            if dropped:
+            parsed = []
+            failed = 0
+            for value in df[column]:
+                if value is None:
+                    # NULL cells hold nothing to decode; they are not failures.
+                    continue
+                try:
+                    decoded = self._decode_json(value)
+                except Exception as e:
+                    failed += 1
+                    self.log.error("JSON parse error: %s", e)
+                    continue
+                if decoded is not None:
+                    parsed.append(decoded)
+            if failed:
                 # Rows that could not be decoded are left out of the results;
                 # say so instead of dropping them silently.
-                message = f'{table}: {dropped} of {len(parsed)} rows could not be decoded and are not shown'
+                message = f'{table}: {failed} of {len(df)} rows could not be decoded and are not shown'
                 self.log.error(f'{db_file}: {message}')
                 get_ledger().record_failure(db_file, 'parse_error', message)
-            return parsed.dropna().tolist()
+            return parsed
 
         except EvidenceMissingError:
             self.log.info('Microsoft.FileUsageSync.db does not exist')

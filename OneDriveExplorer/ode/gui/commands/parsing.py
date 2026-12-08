@@ -8,7 +8,8 @@ import time
 import keyboard
 import pandas as pd
 from PIL import ImageTk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
+from ode.evidence import get_ledger, summarise_failures
 from ode.services import (
     AuxiliaryData, AuxiliaryResult, ExportOptions, ExportService,
     OneDriveParsingService, OneDriveResult, OneDriveWorkflow, ParserUIContext,
@@ -23,7 +24,29 @@ def _thumbnail_tab_title(profile_name):
 
 
 class ParsingCommandsMixin(CommandContextMixin):
+    def _show_evidence_failures(self, since):
+        """Tell the user about evidence failures recorded since ``since``.
+
+        Failures are also written to the evidence manifest on export, but a
+        user who never exports must still see that results may be incomplete.
+        """
+        dispatcher = getattr(self.ctx.managers, 'dispatcher', None)
+        if dispatcher is not None and not dispatcher.on_tk_thread():
+            dispatcher.post(self._show_evidence_failures, since)
+            return
+        failures = get_ledger().failures()[since:]
+        if not failures:
+            return
+        lines = summarise_failures(failures)
+        shown = '\n'.join(lines[:10])
+        if len(lines) > 10:
+            shown += f'\n... and {len(lines) - 10} more (see Messages and the evidence manifest)'
+        messagebox.showwarning(
+            'Evidence problems',
+            f'{len(lines)} evidence problem(s) were recorded; results may be incomplete.\n\n{shown}')
+
     def live_system(self, menu):
+        failures_before = len(get_ledger().failures())
         self.widgets_disable()
         self.clear_search()
         self.search_entry.delete(0, 'end')
@@ -62,6 +85,7 @@ class ParsingCommandsMixin(CommandContextMixin):
             self.message['foreground'] = ''
         self.value_label['text'] = 'All jobs complete'
         self.widgets_normal()
+        self._show_evidence_failures(failures_before)
         if len(self.tv_frame.tabs()) > 1:
             self.odlmenu.entryconfig('Unload all ODL logs', state='normal')
             self.projmenu.entryconfig('Save', state='normal')
@@ -323,6 +347,7 @@ class ParsingCommandsMixin(CommandContextMixin):
         else:
             self._prepare_parsing_ui(live)
         self._gui_parse_started = time.time()
+        failures_before = len(get_ledger().failures())
         workflow, _parsing, profiles, _exporter = self._get_gui_services()
         ui = ParserUIContext(gui=True, progress_callback=self._gui_progress)
         try:
@@ -363,6 +388,9 @@ class ParsingCommandsMixin(CommandContextMixin):
                 self.value_label['text'] = f'Unable to parse {path}.'
         finally:
             self._finish_parsing_ui(live=live)
+            if not live:
+                # live_system reports once for all profiles when it finishes.
+                self._show_evidence_failures(failures_before)
 
     def parse_results(self, od_settings, filename, key, start, x, reghive, recbin, od_list_sync, od_fod, gui, pb, value_label, save=True):
         """Compatibility wrapper around the shared parsing service."""

@@ -25,7 +25,6 @@
 
 import codecs
 import json
-import sqlite3
 import pandas as pd
 import logging
 from urllib.parse import unquote
@@ -662,11 +661,16 @@ class SQLiteTableExporter:
             self.log.info('Microsoft.ListSync.db does not exist')
             df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
 
-        except (EvidenceError, sqlite3.Error) as e:
-            # Query errors outside the inner block (scope tables) are parse
-            # failures on a verified copy; EvidenceError is already recorded.
+        except EvidenceError as e:
+            # Already recorded in the ledger by open_sqlite_evidence.
+            self.log.error(f'Unable to open {self.db_path}. {e}')
+            df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
+
+        except Exception as e:
+            # Errors outside the inner block (scope tables) are parse failures
+            # on a verified copy; an error opening the copy is already recorded.
             self.log.error(f'Unable to parse {self.db_path}. {e}')
-            if isinstance(e, sqlite3.Error) and evidence is not None:
+            if evidence is not None:
                 get_ledger().record_failure(self.db_path, 'parse_error', str(e))
             df_list_sync = pd.DataFrame(columns=['resourceID', 'ListSync'])
 

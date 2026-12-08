@@ -22,7 +22,6 @@
 # SOFTWARE.
 #
 
-import sqlite3
 import logging
 import pandas as pd
 from ode.evidence import EvidenceError, EvidenceMissingError, get_ledger, open_sqlite_evidence
@@ -104,8 +103,16 @@ class SQLiteTableExporter:
             self.df_scope = pd.DataFrame()
             self.scopeID = []
 
-        except (EvidenceError, sqlite3.Error) as e:
+        except EvidenceError as e:
             self.log.error(f'Unable to open {self.db_path}. {e}')
+            self.df = pd.DataFrame()
+            self.df_scope = pd.DataFrame()
+            self.scopeID = []
+
+        except Exception as e:
+            self.log.error(f'Unable to parse {self.db_path}. {e}')
+            if evidence is not None:
+                get_ledger().record_failure(self.db_path, 'parse_error', str(e))
             self.df = pd.DataFrame()
             self.df_scope = pd.DataFrame()
             self.scopeID = []

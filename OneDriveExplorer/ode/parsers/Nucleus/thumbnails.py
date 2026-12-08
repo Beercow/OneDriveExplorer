@@ -24,7 +24,6 @@
 
 import base64
 import io
-import sqlite3
 import logging
 import os
 import pandas as pd
@@ -54,10 +53,13 @@ class SQLiteTableExporter:
         self.db_path = db_path
 
     def get_thumbnails(self):
-        db_file = os.path.join(self.db_path, 'Microsoft.ListSync.Thumbnails.db')
-        self.directory = self.db_path
-        self.filename = 'Microsoft.ListSync.Thumbnails.db'
-        self.account = self.db_path.replace('/', '\\').split('\\')[-3]
+        # db_path may be the database file itself or the folder holding it.
+        if os.path.isdir(self.db_path):
+            db_file = os.path.join(self.db_path, 'Microsoft.ListSync.Thumbnails.db')
+        else:
+            db_file = self.db_path
+        self.directory, self.filename = os.path.split(db_file)
+        self.account = self.directory.replace('/', '\\').split('\\')[-3]
 
         query = """
         SELECT

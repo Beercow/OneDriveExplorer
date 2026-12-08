@@ -40,7 +40,7 @@ from ode.app_meta import AUTHOR, EMAIL, VERSION, install_investigate_level
 from ode.utils import update_from_repo
 from ode.services.cli import CLIParsingManager
 from ode.console import ConsoleProgressRenderer, QueueConsoleLogHandler
-from ode.evidence import get_ledger, summarise_failures
+from ode.evidence import get_ledger, set_work_root, summarise_failures
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.simplefilter(action='ignore', category=FutureWarning)
@@ -269,6 +269,7 @@ def main():
             "Use off to force the single-process reference path."
         ),
     )
+    parser.add_argument("--work-dir", help="Existing folder for temporary working copies of SQLite databases. Default: the system temp folder. Must be outside the evidence.")
     parser.add_argument("--output-dir", help="Directory to save results to. Be sure to include the full path in double quotes.", default=".")
     parser.add_argument("--csv", action='store_true', help="Save CSV formatted results.")
     parser.add_argument("--html", action='store_true', help="Save html formatted results.")
@@ -320,11 +321,23 @@ def main():
         parser.error("--LOGS without a path is only valid with --LIVE or --PROFILE.")
 
     # An input named on the command line must exist; a missing one is an
-    # error, not an empty result.
+    # error, not an empty result.  FileUsageSync and Thumbnails also accept
+    # the folder that holds the database.
+    folder_ok = ('FILE_USAGE_SYNC', 'LIST_SYNC_THUMBNAILS')
     for field in fields_to_check:
         value = getattr(args, field)
-        if value and not os.path.isfile(value):
-            parser.error(f"--{field}: file not found: {value}")
+        if not value or os.path.isfile(value):
+            continue
+        if field in folder_ok and os.path.isdir(value):
+            continue
+        parser.error(f"--{field}: file not found: {value}")
+
+    if args.work_dir:
+        # Not created automatically: a mistyped path could otherwise create a
+        # folder inside the evidence.
+        if not os.path.isdir(args.work_dir):
+            parser.error(f"--work-dir: folder not found: {args.work_dir}")
+        set_work_root(args.work_dir)
 
     # Enforce dependency: --RECYCLE_BIN requires --REG_HIVE
     if args.RECYCLE_BIN and not args.REG_HIVE:
@@ -409,6 +422,8 @@ def main():
                     live_log_handler = None
                 log_path = report_log(args)
                 print(f"Debug log saved to {log_path}")
+            # Keep the hashes and results of everything read before the crash.
+            report_evidence(args.output_dir)
             log_error_and_exit(fatal_error_message, title="Thread Exception")
 
     evidence_failed = report_evidence(args.output_dir) if should_parse else False

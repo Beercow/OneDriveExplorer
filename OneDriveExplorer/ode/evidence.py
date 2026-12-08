@@ -250,6 +250,17 @@ class EvidenceLedger:
 
 
 _default_ledger = EvidenceLedger()
+_work_root: Path | None = None
+
+
+def set_work_root(path: os.PathLike | str | None) -> None:
+    """Choose where working copies are made (default: the system temp folder)."""
+    global _work_root
+    _work_root = Path(path) if path else None
+
+
+def get_work_root() -> Path:
+    return _work_root if _work_root is not None else Path(tempfile.gettempdir())
 
 
 def get_ledger() -> EvidenceLedger:
@@ -342,17 +353,25 @@ def open_sqlite_evidence(path: os.PathLike | str, *,
     Every outcome is recorded in ``ledger``.
     """
     ledger = ledger or get_ledger()
-    source = Path(path)
+    # Record absolute paths so the manifest stays traceable whatever the
+    # working directory was.  abspath, not resolve: keep the drive letter the
+    # examiner used instead of expanding mapped drives or links.
+    source = Path(os.path.abspath(path))
 
     if not source.is_file():
         ledger.add(EvidenceRecord(path=str(source), role="database", status="missing",
                                   detail="File not found", hashed_utc=_utc_now()))
         raise EvidenceMissingError(f"{source} does not exist")
 
-    workdir = Path(tempfile.mkdtemp(prefix="ode-sqlite-", dir=temp_root))
-    if _is_within(workdir.resolve(), source.parent.resolve()):
-        _remove_workdir(workdir)
-        raise EvidenceError(f"Refusing to create a working copy inside the evidence folder {source.parent}")
+    # Check before creating anything: the working folder must not be made
+    # inside the folder that holds the evidence, not even briefly.
+    work_root = Path(os.path.abspath(temp_root if temp_root is not None else get_work_root()))
+    if _is_within(work_root.resolve(), source.parent.resolve()):
+        detail = (f"Working copy folder {work_root} is inside the evidence folder {source.parent}; "
+                  "choose another location with --work-dir")
+        ledger.record_failure(source, "open_error", detail)
+        raise EvidenceError(detail)
+    workdir = Path(tempfile.mkdtemp(prefix="ode-sqlite-", dir=work_root))
 
     records: list[EvidenceRecord] = []
     try:
@@ -404,11 +423,28 @@ def open_sqlite_evidence(path: os.PathLike | str, *,
                 "; ".join(f"{record.path}: {record.detail}" for record in changed))
 
         working_db = workdir / source.name
+        has_journal = any(record.role == "journal" for record in records)
         connection = None
         try:
-            connection = sqlite3.connect(f"{working_db.as_uri()}?mode=ro", uri=True)
+            if has_journal:
+                # A hot rollback journal can only be applied by a writable
+                # connection.  This writes to the working copy, never to the
+                # evidence; afterwards the connection is made query-only.
+                connection = sqlite3.connect(f"{working_db.as_uri()}?mode=rw", uri=True)
+            else:
+                connection = sqlite3.connect(f"{working_db.as_uri()}?mode=ro", uri=True)
             # Fail now, not mid-parse, if the copy is not a readable database.
             connection.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            if has_journal:
+                connection.execute("PRAGMA query_only = ON")
+                for record in records:
+                    if record.role == "database":
+                        # SQLite does not report whether it rolled anything
+                        # back, so say what was done, not what happened.
+                        record.detail = ("Rollback journal present: the working copy was opened "
+                                         "writable so SQLite could roll back an interrupted "
+                                         "transaction. Results reflect the database as SQLite "
+                                         "recovers it, not the raw file.")
         except sqlite3.Error as exc:
             if connection is not None:
                 connection.close()

@@ -167,6 +167,7 @@ The default `auto` mode selects a worker strategy from the available CPU, memory
 
 ```text
 --output-dir <directory>
+--work-dir <directory>   existing folder for temporary database copies (default: system temp)
 --csv
 --html
 --json
@@ -292,9 +293,12 @@ The Messages dialog provides access to application messages and allows them to b
 
 - SQLite evidence databases are never opened in place. Opening a WAL-mode database directly, even read-only, can create or rewrite its `-shm` file and so change the evidence folder. Instead, each database and its `-wal`, `-shm` and `-journal` files are hashed (SHA-256), copied to a private working folder in the system temp directory, checked against the source hashes, and only the copy is opened read-only. The source files are hashed again after copying; if they changed (for example on a live system) the database is not parsed and the problem is reported. Working copies are deleted after parsing.
 - Data held only in the `-wal` file (recent changes not yet checkpointed into the main database) is included in the results.
+- If a database has a `-journal` file (a rollback journal left by an interrupted transaction), the working copy is opened writable so SQLite can roll the interrupted transaction back, and then made query-only. Only the copy is changed; the manifest notes that this was done.
+- Working copies go in the system temp folder, or in an existing folder given with `--work-dir`. A working folder inside the folder that holds the evidence is refused before anything is created, and reported.
 - Every export folder gets `OneDriveExplorer_evidence_manifest.json` and `.csv`, listing each SQLite input file with its path, size, SHA-256, modification time, verification status and, for `-wal` files, page size and frame count. The manifest covers the SQLite databases only; DAT settings, ODL logs, keystores, `NTUSER.DAT` and `$Recycle.Bin` inputs are not listed yet.
-- Read, verification and parse failures (including rows that could not be decoded) are recorded in the manifest with a reason. A database that is simply absent from a profile is listed as `missing` and is not counted as a failure.
-- The command line exits with code `1` when any evidence problem was recorded and prints the problems, and with code `2` when an input named with `--SYNC_ENGINE`, `--SAFE_DEL` or the other individual-input switches does not exist.
+- Read, verification and parse failures (including rows that could not be decoded) are recorded in the manifest with a reason. A database that is simply absent from a profile is listed as `missing` and is not counted as a failure. Manifest paths are absolute.
+- In the GUI, evidence problems are shown in a warning when parsing finishes. *Unload all files* also clears the list of evidence, so the next export's manifest lists only what was loaded after that.
+- The command line exits with code `1` when any evidence problem was recorded and prints the problems (the manifest is also written if parsing stops with an unexpected error), and with code `2` when an input named with `--SYNC_ENGINE`, `--SAFE_DEL` or the other individual-input switches does not exist. `--FILE_USAGE_SYNC` and `--LIST_SYNC_THUMBNAILS` accept either the database file, under any name, or the folder that holds it.
 - ODL CStruct parsing is bounded to each record's parameter buffer so recovery/remainder handling cannot consume the next ODL record.
 - Registry and recycle-bin sources are used for correlation rather than modifying source data.
 - GUI background parsing and serialization are separated from Tk widget updates to keep long-running work responsive and thread-safe.

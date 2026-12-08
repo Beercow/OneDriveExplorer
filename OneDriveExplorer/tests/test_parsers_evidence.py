@@ -174,3 +174,90 @@ def test_cli_rejects_missing_named_input(tmp_path):
 
     assert proc.returncode == 2
     assert "file not found" in proc.stderr
+
+
+# ---- Review fixes ------------------------------------------------------------
+
+def _file_usage_db(path, values):
+    statements = ["CREATE TABLE recent_files_formatted_spo (FormattedValue TEXT)"]
+    for value in values:
+        statements.append("INSERT INTO recent_files_formatted_spo VALUES (NULL)" if value is None
+                          else f"INSERT INTO recent_files_formatted_spo VALUES ('{value}')")
+    return build_database(path, statements)
+
+
+def test_file_usage_null_rows_are_not_failures(tmp_path):
+    folder = tmp_path / "evidence" / "settings"
+    _file_usage_db(folder / "Microsoft.FileUsageSync.db",
+                   [json.dumps({"file": {"Name": "Budget.xlsx"}}), None, "null"])
+
+    exporter = fileusagesync.SQLiteTableExporter(str(folder))
+    exporter.get_recent_files_formatted_spo()
+
+    assert list(exporter.df_data["file.Name"]) == ["Budget.xlsx"]
+    assert get_ledger().failures() == []
+
+
+def test_renamed_file_usage_database_is_read_as_given(tmp_path):
+    from ode.services.parsing import OneDriveParsingService
+
+    db = _file_usage_db(tmp_path / "export" / "FUS_copy.db",
+                        [json.dumps({"file": {"Name": "Roadmap.pptx"}})])
+
+    aux = OneDriveParsingService().parse_file_usage(str(db))
+
+    assert list(aux.file_usage["file.Name"]) == ["Roadmap.pptx"]
+    [record] = get_ledger().records()
+    assert record.path == str(db) and record.status == "verified"
+
+
+def test_sync_engine_without_schema_version_is_recorded_not_raised(tmp_path):
+    db = build_database(tmp_path / "evidence" / "Personal" / "SyncEngineDatabase.db",
+                        ["CREATE TABLE __oddbm_schema (name TEXT, value INTEGER)"])
+
+    result = SQLiteParser().parse_sql(sedb=str(db))
+
+    assert result.df.empty
+    [failure] = get_ledger().failures()
+    assert failure.status == "parse_error"
+    assert "schema version unknown" in failure.detail
+
+
+def test_cli_accepts_folder_for_file_usage(tmp_path):
+    folder = tmp_path / "evidence" / "settings"
+    _file_usage_db(folder / "Microsoft.FileUsageSync.db",
+                   [json.dumps({"file": {"Name": "Agenda.docx"}})])
+
+    proc = _run_cli("--FILE_USAGE_SYNC", str(folder), "--csv", "--output-dir",
+                    str(tmp_path / "out"), cwd=tmp_path)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_cli_work_dir_inside_evidence_is_refused_and_reported(tmp_path):
+    evidence_dir = tmp_path / "evidence" / "Business1"
+    db = build_database(evidence_dir / "SafeDelete.db", SAFE_DELETE)
+    work = evidence_dir / "work"
+    work.mkdir()  # synthetic setup: an examiner's mistaken choice of folder
+    before = snapshot(evidence_dir)
+    out = tmp_path / "out"
+
+    proc = _run_cli("--SAFE_DEL", str(db), "--work-dir", str(work),
+                    "--csv", "--output-dir", str(out), cwd=tmp_path)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert snapshot(evidence_dir) == before
+    assert list(work.iterdir()) == []
+    manifest = json.loads((out / "OneDriveExplorer_evidence_manifest.json").read_text(encoding="utf-8"))
+    assert any("--work-dir" in r["detail"] for r in manifest["records"])
+
+
+def test_cli_rejects_missing_work_dir(tmp_path):
+    db = build_database(tmp_path / "evidence" / "Business1" / "SafeDelete.db", SAFE_DELETE)
+
+    proc = _run_cli("--SAFE_DEL", str(db), "--work-dir", str(tmp_path / "absent"),
+                    "--output-dir", str(tmp_path / "out"), cwd=tmp_path)
+
+    assert proc.returncode == 2
+    assert "folder not found" in proc.stderr
+    assert not (tmp_path / "absent").exists()
