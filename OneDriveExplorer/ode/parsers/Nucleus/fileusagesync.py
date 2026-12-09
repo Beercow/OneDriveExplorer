@@ -24,8 +24,9 @@
 
 import ast
 import logging
-import sqlite3
+import os
 import pandas as pd
+from ode.evidence import EvidenceError, EvidenceMissingError, get_ledger, open_sqlite_evidence
 import json
 
 
@@ -43,17 +44,24 @@ class SQLiteTableExporter:
     def set_db_path(self, db_path):
         self.db_path = db_path
 
+    @staticmethod
+    def _decode_json(value):
+        # First, decode the double-escaped string, then parse the JSON.
+        return json.loads(value.encode().decode('unicode_escape'))
+
     def parse_json(self, value):
         # needs work
         try:
-            # First, decode the double-escaped string
-            value = value.encode().decode('unicode_escape')
-
-            # Now, parse the cleaned JSON
-            return json.loads(value)
+            return self._decode_json(value)
         except Exception as e:
-            self.log.error("JSON Parse Error:", e)
+            self.log.error("JSON parse error: %s", e)
             return None
+
+    def _database_file(self):
+        """Path of the database: db_path may be the file itself or its folder."""
+        if os.path.isdir(self.db_path):
+            return os.path.join(self.db_path, 'Microsoft.FileUsageSync.db')
+        return self.db_path
 
     def nest_dict(self, flat_dict):
         nested = {}
@@ -81,78 +89,80 @@ class SQLiteTableExporter:
 
         self.json_data = [self.nest_dict(row.dropna().to_dict()) for _, row in self.df_data.iterrows()]
 
-    def get_recent_files_formatted_spo(self):
+    def _read_formatted(self, table, column):
+        """Read one JSON column from a verified copy of Microsoft.FileUsageSync.db.
+
+        Returns the parsed JSON objects, or None if the table could not be read.
+        """
         if not self.db_path:
             self.log.error("Database path not set. Use set_db_path() first.")
-            return
+            return None
 
+        db_file = self._database_file()
+        evidence = None
         try:
-            self.conn = sqlite3.connect(f'file:/{self.db_path}/Microsoft.FileUsageSync.db?mode=ro', uri=True)
-            query = "SELECT FormattedValue FROM recent_files_formatted_spo"
-            try:
-                df = pd.read_sql_query(query, self.conn)
-                self.conn.close()
-                parsed_jsons = df["FormattedValue"].apply(self.parse_json).dropna().tolist()
-                self.json_data = parsed_jsons
-                self.df_data = pd.json_normalize(parsed_jsons)
-            except Exception as e:
-                self.log.warning(f'Unable to parse recent_files_formatted_spo in {self.db_path}/Microsoft.FileUsageSync.db. {e}')
-        except sqlite3.OperationalError:
+            evidence = open_sqlite_evidence(db_file)
+            self.conn = evidence.connection
+            df = pd.read_sql_query(f"SELECT {column} FROM {table}", self.conn)
+            parsed = []
+            failed = 0
+            for value in df[column]:
+                if value is None:
+                    # NULL cells hold nothing to decode; they are not failures.
+                    continue
+                try:
+                    decoded = self._decode_json(value)
+                except Exception as e:
+                    failed += 1
+                    self.log.error("JSON parse error: %s", e)
+                    continue
+                if decoded is not None:
+                    parsed.append(decoded)
+            if failed:
+                # Rows that could not be decoded are left out of the results;
+                # say so instead of dropping them silently.
+                message = f'{table}: {failed} of {len(df)} rows could not be decoded and are not shown'
+                self.log.error(f'{db_file}: {message}')
+                get_ledger().record_failure(db_file, 'parse_error', message)
+            return parsed
+
+        except EvidenceMissingError:
             self.log.info('Microsoft.FileUsageSync.db does not exist')
+
+        except EvidenceError as e:
+            self.log.error(f'Unable to open {db_file}. {e}')
+
+        except Exception as e:
+            self.log.error(f'Unable to parse {table} in {db_file}. {e}')
+            if evidence is not None:
+                get_ledger().record_failure(db_file, 'parse_error', f'{table}: {e}')
+
+        finally:
+            if evidence is not None:
+                evidence.close()
+
+        return None
+
+    def get_recent_files_formatted_spo(self):
+        parsed_jsons = self._read_formatted("recent_files_formatted_spo", "FormattedValue")
+        if parsed_jsons is not None:
+            self.json_data = parsed_jsons
+            self.df_data = pd.json_normalize(parsed_jsons)
 
     def get_top_collaborators(self):
-        if not self.db_path:
-            self.log.error("Database path not set. Use set_db_path() first.")
-            return
-
-        try:
-            self.conn = sqlite3.connect(f'file:/{self.db_path}/Microsoft.FileUsageSync.db?mode=ro', uri=True)
-            query = "SELECT FormattedValue FROM top_collaborators"
-            try:
-                df = pd.read_sql_query(query, self.conn)
-                self.conn.close()
-                parsed_jsons = df["FormattedValue"].apply(self.parse_json).dropna().tolist()
-                self.json_data = parsed_jsons
-                self.tc_data = pd.json_normalize(parsed_jsons)
-            except Exception as e:
-                self.log.warning(f'Unable to parse top_collaborators in {self.db_path}/Microsoft.FileUsageSync.db. {e}')
-        except sqlite3.OperationalError:
-            self.log.info('Microsoft.FileUsageSync.db does not exist')
+        parsed_jsons = self._read_formatted("top_collaborators", "FormattedValue")
+        if parsed_jsons is not None:
+            self.json_data = parsed_jsons
+            self.tc_data = pd.json_normalize(parsed_jsons)
 
     def get_quick_access_formatted(self):
-        if not self.db_path:
-            self.log.error("Database path not set. Use set_db_path() first.")
-            return
-
-        try:
-            self.conn = sqlite3.connect(f'file:/{self.db_path}/Microsoft.FileUsageSync.db?mode=ro', uri=True)
-            query = "SELECT FormattedValue FROM quick_access_formatted"
-            try:
-                df = pd.read_sql_query(query, self.conn)
-                self.conn.close()
-                parsed_jsons = df["FormattedValue"].apply(self.parse_json).dropna().tolist()
-                self.json_data = parsed_jsons
-                self.qa_data = pd.json_normalize(parsed_jsons)
-            except Exception as e:
-                self.log.warning(f'Unable to parse quick_access_formatted in {self.db_path}/Microsoft.FileUsageSync.db. {e}')
-        except sqlite3.OperationalError:
-            self.log.info('Microsoft.FileUsageSync.db does not exist')
+        parsed_jsons = self._read_formatted("quick_access_formatted", "FormattedValue")
+        if parsed_jsons is not None:
+            self.json_data = parsed_jsons
+            self.qa_data = pd.json_normalize(parsed_jsons)
 
     def get_recommended_files(self):
-        if not self.db_path:
-            self.log.error("Database path not set. Use set_db_path() first.")
-            return
-
-        try:
-            self.conn = sqlite3.connect(f'file:/{self.db_path}/Microsoft.FileUsageSync.db?mode=ro', uri=True)
-            query = "SELECT file FROM recommended_files"
-            try:
-                df = pd.read_sql_query(query, self.conn)
-                self.conn.close()
-                parsed_jsons = df["file"].apply(self.parse_json).dropna().tolist()
-                self.json_data = parsed_jsons
-                self.rf_data = pd.json_normalize(parsed_jsons)
-            except Exception as e:
-                self.log.warning(f'Unable to parse recommended_files in {self.db_path}/Microsoft.FileUsageSync.db. {e}')
-        except sqlite3.OperationalError:
-            self.log.info('Microsoft.FileUsageSync.db does not exist')
+        parsed_jsons = self._read_formatted("recommended_files", "file")
+        if parsed_jsons is not None:
+            self.json_data = parsed_jsons
+            self.rf_data = pd.json_normalize(parsed_jsons)

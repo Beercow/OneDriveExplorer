@@ -8,6 +8,8 @@ from typing import Callable
 
 import pandas as pd
 
+from ode.app_meta import VERSION
+from ode.evidence import get_ledger, wal_recovery_enabled
 from ode.renderers.csv_file import print_csv
 from ode.renderers.html import print_html
 from ode.renderers.json import print_json
@@ -137,3 +139,14 @@ class ExportService:
                 )
             except Exception as exc:
                 log.warning("Unable to save JSON: %s", exc)
+
+        self.write_manifest(options.output_dir)
+
+    def write_manifest(self, output_dir: str) -> None:
+        """Write the evidence manifest (inputs, SHA-256, verification) next to the exports."""
+        try:
+            get_ledger().write_manifest(output_dir, tool_version=VERSION)
+            if wal_recovery_enabled():
+                get_ledger().write_recovered_rows(output_dir)
+        except OSError as exc:
+            log.error("Unable to save evidence manifest: %s", exc)

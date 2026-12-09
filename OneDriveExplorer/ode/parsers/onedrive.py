@@ -43,6 +43,9 @@ class OneDriveParser:
         BUF_SIZE = 65536
         sha1 = hashlib.sha1()
 
+        if not file:
+            return ''
+
         try:
             with open(file, 'rb') as f:
                 while True:
@@ -52,7 +55,8 @@ class OneDriveParser:
                     sha1.update(data)
 
             return sha1.hexdigest()
-        except Exception:
+        except OSError as exc:
+            log.warning('Unable to hash %s: %s', file, exc)
             return ''
 
     def parse_reg(self, reghive, account, df):

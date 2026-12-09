@@ -22,10 +22,9 @@
 # SOFTWARE.
 #
 
-import hashlib
-import sqlite3
 import logging
 import pandas as pd
+from ode.evidence import EvidenceError, EvidenceMissingError, get_ledger, open_sqlite_evidence
 
 
 class ParseResult:
@@ -52,31 +51,17 @@ class SQLiteTableExporter:
         self.directory = None
         self.hash = None
 
-    def hash_file(self, file):
-        BUF_SIZE = 65536
-        sha1 = hashlib.sha1()
-
-        try:
-            with open(file, 'rb') as f:
-                while True:
-                    data = f.read(BUF_SIZE)
-                    if not data:
-                        break
-                    sha1.update(data)
-
-            return sha1.hexdigest()
-        except Exception:
-            return ''
-
     def get_files_on_denamd_rows(self):
         self.directory = self.db_path.rsplit('\\', 1)[0]
         self.filename = self.db_path.split('\\')[-1]
-        self.hash = self.hash_file(self.db_path)
         self.account = self.db_path.replace('/', '\\').split('\\')[-3]
 
+        evidence = None
         try:
-            # Connect to the SQLite database
-            self.conn = sqlite3.connect(f'file:/{self.db_path}?mode=ro', uri=True)
+            # Open a verified working copy, never the evidence file itself
+            evidence = open_sqlite_evidence(self.db_path)
+            self.hash = evidence.sha256
+            self.conn = evidence.connection
             self.cursor = self.conn.cursor()
 
             try:
@@ -106,18 +91,35 @@ class SQLiteTableExporter:
                 self.df['folderStatus'] = ''
 
             except Exception as e:
-                self.log.warning(f'Unable to parse {self.db_path}. {e}')
+                self.log.error(f'Unable to parse {self.db_path}. {e}')
+                get_ledger().record_failure(self.db_path, 'parse_error', str(e))
                 self.df = pd.DataFrame()
                 self.df_scope = pd.DataFrame()
                 self.scopeID = []
 
-            self.conn.close()
-
-        except sqlite3.OperationalError:
+        except EvidenceMissingError:
             self.log.info('Microsoft.FilesOnDemand.db does not exist')
             self.df = pd.DataFrame()
             self.df_scope = pd.DataFrame()
             self.scopeID = []
+
+        except EvidenceError as e:
+            self.log.error(f'Unable to open {self.db_path}. {e}')
+            self.df = pd.DataFrame()
+            self.df_scope = pd.DataFrame()
+            self.scopeID = []
+
+        except Exception as e:
+            self.log.error(f'Unable to parse {self.db_path}. {e}')
+            if evidence is not None:
+                get_ledger().record_failure(self.db_path, 'parse_error', str(e))
+            self.df = pd.DataFrame()
+            self.df_scope = pd.DataFrame()
+            self.scopeID = []
+
+        finally:
+            if evidence is not None:
+                evidence.close()
 
         return ParseResult(
             self.df,
