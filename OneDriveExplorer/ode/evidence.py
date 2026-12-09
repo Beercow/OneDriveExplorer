@@ -251,7 +251,7 @@ class EvidenceLedger:
                         "database_sha256": result.database_sha256,
                         "wal_path": result.wal_path,
                         "wal_sha256": result.wal_sha256,
-                        "table": row.table,
+                        "table": _spreadsheet_safe(row.table),
                         "table_match": row.table_match,
                         "rowid": row.rowid,
                         "row_state": row.row_state,
@@ -321,6 +321,18 @@ class EvidenceLedger:
 _default_ledger = EvidenceLedger()
 _work_root: Path | None = None
 _wal_recovery = False
+
+
+def _spreadsheet_safe(text: str) -> str:
+    """Stop a spreadsheet from running evidence-controlled text as a formula.
+
+    A leading apostrophe is added to text starting with = + - @ or a tab or
+    carriage return, as spreadsheet programs expect.  The README documents
+    this; the unaltered name is in the database's own schema.
+    """
+    if text and text[0] in "=+-@\t\r":
+        return "'" + text
+    return text
 
 
 def set_wal_recovery(enabled: bool) -> None:

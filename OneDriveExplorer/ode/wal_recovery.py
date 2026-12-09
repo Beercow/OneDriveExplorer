@@ -41,7 +41,8 @@ with the current database:
 * rows that cannot be tied to one table are ``unmatched``.
 
 Every recovered row says which frames it came from, whether those frames were
-committed, superseded, uncommitted or outside the valid WAL chain, and how the
+committed, superseded within one transaction, uncommitted or outside the valid
+WAL chain, and how the
 row was matched to a table.  Recovered rows are reconstructions from page
 images: they are leads to verify, not the database as SQLite presents it.
 """
@@ -68,6 +69,8 @@ PAGE_LEAF_TABLE = 0x0D
 
 # Frame states, from most to least trustworthy.
 COMMITTED_SUPERSEDED = "committed_superseded"   # committed, later replaced
+WITHIN_TRANSACTION = "superseded_within_transaction"  # rewritten later in the same transaction:
+                                                      # never visible to a reader
 UNCOMMITTED = "uncommitted"                     # valid frame after the last commit
 OUTSIDE_CHAIN = "outside_valid_chain"           # stale generation or bad checksum
 
@@ -105,6 +108,7 @@ class WalSummary:
     valid_frames: int = 0
     committed_frames: int = 0
     committed_superseded_frames: int = 0
+    within_transaction_frames: int = 0
     uncommitted_frames: int = 0
     outside_chain_frames: int = 0
     leaf_pages_decoded: int = 0
@@ -112,6 +116,7 @@ class WalSummary:
     cells_decoded: int = 0
     cells_undecodable: int = 0
     unique_rows_identical_to_current: int = 0
+    rows_not_compared: int = 0
     rows_reported: int = 0
 
 
@@ -220,13 +225,25 @@ def classify_frames(frames: list[WalFrame]) -> dict[int, WalFrame]:
     for frame in committed:
         current[frame.page_no] = frame
 
+    # Only the last image of a page in each committed transaction was ever
+    # visible to a reader; earlier images in the same transaction were not.
+    visible_ids: set[int] = set()
+    last_in_transaction: dict[int, WalFrame] = {}
+    for frame in committed:
+        last_in_transaction[frame.page_no] = frame
+        if frame.commit_size:
+            visible_ids.update(id(f) for f in last_in_transaction.values())
+            last_in_transaction = {}
+
     committed_ids = {id(f) for f in committed}
     current_ids = {id(f) for f in current.values()}
     for frame in frames:
         if id(frame) in current_ids:
             frame.state = "current"
-        elif id(frame) in committed_ids:
+        elif id(frame) in visible_ids:
             frame.state = COMMITTED_SUPERSEDED
+        elif id(frame) in committed_ids:
+            frame.state = WITHIN_TRANSACTION
         elif frame.checksum_ok:
             frame.state = UNCOMMITTED
         else:
@@ -466,9 +483,41 @@ def _output_value(value):
 
 
 def _current_row(connection: sqlite3.Connection, table: _Table, rowid: int):
+    """Read the current row, keeping text that is not valid UTF-8 as bytes.
+
+    SQLite hands text to Python as UTF-8 whatever the database encoding.
+    Text is read as bytes and decoded here, so a row with damaged text can
+    still be compared (recovered damaged text is also kept as bytes) instead
+    of raising.  typeof() keeps blobs apart from text.
+    """
     name = table.name.replace('"', '""')
-    row = connection.execute(f'SELECT * FROM "{name}" WHERE rowid = ?', (rowid,)).fetchone()
-    return list(row) if row is not None else None
+    columns = ", ".join('"' + c.replace('"', '""') + '"' for c in table.columns)
+    types = ", ".join('typeof("' + c.replace('"', '""') + '")' for c in table.columns)
+    previous = connection.text_factory
+    connection.text_factory = bytes
+    try:
+        row = connection.execute(
+            f'SELECT {columns}, {types} FROM "{name}" WHERE rowid = ?', (rowid,)).fetchone()
+    finally:
+        connection.text_factory = previous
+    if row is None:
+        return None
+    count = len(table.columns)
+    values = []
+    for value, kind in zip(row[:count], row[count:]):
+        if kind == b"text":
+            try:
+                value = value.decode("utf-8")
+            except UnicodeDecodeError:
+                pass  # kept as bytes, as recovered damaged text is
+        values.append(value)
+    return values
+
+
+def _typed_key(values: list, record: DecodedRecord) -> str:
+    """A key that keeps text, blobs and undecodable text apart."""
+    typed = [[type(v).__name__, v.hex() if isinstance(v, bytes) else v] for v in values]
+    return json.dumps([typed, sorted(record.truncated), sorted(record.bad_text)])
 
 
 def _same_as_current(record: DecodedRecord, current: list) -> bool:
@@ -506,6 +555,7 @@ def recover_wal_rows(db_path: Path, wal_path: Path,
     summary.valid_frames = sum(1 for f in frames if f.checksum_ok)
     summary.committed_frames = sum(1 for f in frames if f.state in ("current", COMMITTED_SUPERSEDED))
     summary.committed_superseded_frames = sum(1 for f in frames if f.state == COMMITTED_SUPERSEDED)
+    summary.within_transaction_frames = sum(1 for f in frames if f.state == WITHIN_TRANSACTION)
     summary.uncommitted_frames = sum(1 for f in frames if f.state == UNCOMMITTED)
     summary.outside_chain_frames = sum(1 for f in frames if f.state == OUTSIDE_CHAIN)
 
@@ -556,7 +606,7 @@ def recover_wal_rows(db_path: Path, wal_path: Path,
 
         collected: dict[tuple, RecoveredRow] = {}
         identical: set[tuple] = set()
-        state_rank = {COMMITTED_SUPERSEDED: 0, UNCOMMITTED: 1, OUTSIDE_CHAIN: 2}
+        state_rank = {COMMITTED_SUPERSEDED: 0, WITHIN_TRANSACTION: 1, UNCOMMITTED: 2, OUTSIDE_CHAIN: 3}
         for frame in frames:
             if frame.state == "current":
                 continue
@@ -591,16 +641,23 @@ def recover_wal_rows(db_path: Path, wal_path: Path,
                     record.values = values
                     columns = table.columns
                     named = {columns[i]: _output_value(v) for i, v in enumerate(values)}
-                    key = (table.name, rowid, json.dumps(named, sort_keys=True))
-                    current = _current_row(connection, table, rowid)
-                    if current is not None and _same_as_current(record, current):
-                        identical.add(key)
-                        continue
-                    row_state = "older_version" if current is not None else "not_in_current"
+                    key = (table.name, rowid, _typed_key(values, record))
+                    try:
+                        current = _current_row(connection, table, rowid)
+                    except sqlite3.Error as exc:
+                        # Report the row unjudged rather than lose it, or
+                        # lose the rest of the recovery with it.
+                        log.debug("Table %s rowid %d: current row unreadable: %s", table.name, rowid, exc)
+                        row_state = "not_compared"
+                    else:
+                        if current is not None and _same_as_current(record, current):
+                            identical.add(key)
+                            continue
+                        row_state = "older_version" if current is not None else "not_in_current"
                     table_name = table.name
                 else:
                     named = {f"col{i}": _output_value(v) for i, v in enumerate(values)}
-                    key = ("", rowid, json.dumps(named, sort_keys=True))
+                    key = ("", rowid, _typed_key(values, record))
                     row_state = "unmatched"  # no table to compare with
                     table_name = ""
 
@@ -619,6 +676,7 @@ def recover_wal_rows(db_path: Path, wal_path: Path,
                         existing.pages += f";{frame.page_no}"
 
     summary.unique_rows_identical_to_current = len(identical)
+    summary.rows_not_compared = sum(1 for r in collected.values() if r.row_state == "not_compared")
     rows = sorted(collected.values(), key=lambda r: (r.table, r.rowid, r.frames))
     summary.rows_reported = len(rows)
     return rows, summary

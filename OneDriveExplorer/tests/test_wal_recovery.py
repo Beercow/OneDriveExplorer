@@ -19,6 +19,8 @@ import pytest
 from conftest import snapshot
 from ode.evidence import EvidenceLedger, open_sqlite_evidence, set_wal_recovery
 from ode.wal_recovery import (
+    WITHIN_TRANSACTION,
+    WalFrame,
     COMMITTED_SUPERSEDED,
     MATCH_PAGE_AND_SHAPE,
     MATCH_PAGE_SHORTER,
@@ -416,3 +418,73 @@ def test_identical_rows_are_counted_once_and_frames_by_state(tmp_path, ledger):
                    + summary.outside_chain_frames)
     assert summary.committed_frames - summary.committed_superseded_frames + non_current == summary.frames
     assert [r.values["size"] for r in result.rows if r.table == "files"] == [0, 1, 2, 3]
+
+
+# ---- Greptile review fixes --------------------------------------------------
+
+def test_damaged_text_in_a_current_row_does_not_stop_recovery(tmp_path, ledger):
+    w = Writer(tmp_path / "build")
+    w.run(FILES,
+          "INSERT INTO files (name, size) VALUES (CAST(x'41ff42' AS TEXT), 1)",
+          "INSERT INTO files (name, size) VALUES ('Other.txt', 2)",
+          "UPDATE files SET size = 3 WHERE id = 2")
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    result = _recover(db, ledger, tmp_path)
+    rows = _by_rowid(result)
+
+    assert ledger.failures() == []
+    assert rows[2].row_state == "older_version" and rows[2].values["size"] == 2
+    assert 1 not in rows  # unchanged damaged row compares equal and is not reported
+    assert result.summary.rows_not_compared == 0
+
+
+def _frame(index, page_no, commit_size):
+    return WalFrame(index, page_no, commit_size, True, True, 0)
+
+
+def test_page_rewritten_inside_one_transaction_is_not_committed_history():
+    frames = [
+        _frame(0, 2, 0),   # transaction A writes page 2 ...
+        _frame(1, 2, 0),   # ... then writes it again
+        _frame(2, 3, 3),   # A commits
+        _frame(3, 2, 3),   # transaction B rewrites page 2 and commits
+    ]
+
+    current = classify_frames(frames)
+
+    assert [f.state for f in frames] == [
+        WITHIN_TRANSACTION, COMMITTED_SUPERSEDED, "current", "current"]
+    assert current[2] is frames[3]
+
+
+def test_text_and_blob_versions_of_a_row_are_kept_apart(tmp_path, ledger):
+    w = Writer(tmp_path / "build")
+    w.run(FILES,
+          "INSERT INTO files (name, size) VALUES ('x''4142''', 1)",
+          "UPDATE files SET name = x'4142' WHERE id = 1",
+          "DELETE FROM files WHERE id = 1")
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    result = _recover(db, ledger, tmp_path)
+
+    names = sorted(r.values["name"] for r in result.rows if r.table == "files")
+    assert names == ["x'4142'", "x'4142'"]  # two versions, not merged into one
+
+
+def test_table_name_cannot_run_as_a_spreadsheet_formula(tmp_path, ledger):
+    w = Writer(tmp_path / "build")
+    w.run('CREATE TABLE "=1+1" (name TEXT)',
+          """INSERT INTO "=1+1" VALUES ('Gone.txt')""",
+          'DELETE FROM "=1+1"')
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+    _recover(db, ledger, tmp_path)
+
+    csv_path = ledger.write_recovered_rows(tmp_path / "out")
+
+    with open(csv_path, encoding="utf-8", newline="") as handle:
+        tables = {r["table"] for r in csv.DictReader(handle)}
+    assert "'=1+1" in tables and "=1+1" not in tables
