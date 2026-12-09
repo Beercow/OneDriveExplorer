@@ -371,12 +371,18 @@ def open_sqlite_evidence(path: os.PathLike | str, *,
                   "choose another location with --work-dir")
         ledger.record_failure(source, "open_error", detail)
         raise EvidenceError(detail)
-    workdir = Path(tempfile.mkdtemp(prefix="ode-sqlite-", dir=work_root))
+    try:
+        workdir = Path(tempfile.mkdtemp(prefix="ode-sqlite-", dir=work_root))
+    except OSError as exc:
+        detail = f"Could not create a working copy folder in {work_root}: {exc}"
+        ledger.record_failure(source, "open_error", detail)
+        raise EvidenceError(detail) from exc
 
     records: list[EvidenceRecord] = []
     try:
         copies: list[tuple[EvidenceRecord, Path, Path]] = []
-        for role, original in _source_files(source):
+        sources = _source_files(source)
+        for role, original in sources:
             try:
                 modified = _modified_utc(original)
                 before, size = sha256_file(original)
@@ -415,6 +421,20 @@ def open_sqlite_evidence(path: os.PathLike | str, *,
                     record.status = "source_changed"
                     record.detail = f"Source changed while copying; SHA-256 afterwards was {after}"
             records.append(record)
+
+        # A -wal or -journal that appeared or disappeared while copying means
+        # the copied set is not one consistent state, even if every file
+        # copied hashes the same before and after.
+        before_names = {path.name for _role, path in sources}
+        after_names = {path.name for _role, path in _source_files(source)}
+        if before_names != after_names:
+            appeared = sorted(after_names - before_names)
+            gone = sorted(before_names - after_names)
+            database = records[0]
+            database.status = "source_changed"
+            database.detail = ("Companion files changed while copying"
+                               + (f"; appeared: {', '.join(appeared)}" if appeared else "")
+                               + (f"; disappeared: {', '.join(gone)}" if gone else ""))
 
         _add_all(ledger, records)
         changed = [record for record in records if record.failed]

@@ -281,3 +281,36 @@ def test_manifest_lists_records_and_failures(tmp_path, ledger):
 def test_record_failure_rejects_unknown_status(ledger):
     with pytest.raises(ValueError):
         ledger.record_failure("x", "fine", "not a failure status")
+
+
+def test_journal_appearing_during_copy_is_reported(tmp_path, ledger, monkeypatch):
+    db = build_database(tmp_path / "evidence" / "Synthetic.db", ROWS)
+    real_copy = shutil.copyfile
+
+    def copy_then_writer_starts(src, dst):
+        result = real_copy(src, dst)
+        # Synthetic file: a writer begins a transaction after the check for
+        # companion files but without changing the database bytes yet.
+        (tmp_path / "evidence" / "Synthetic.db-journal").write_bytes(b"\0" * 512)
+        return result
+
+    monkeypatch.setattr(evidence.shutil, "copyfile", copy_then_writer_starts)
+
+    with pytest.raises(EvidenceIntegrityError):
+        open_sqlite_evidence(db, ledger=ledger, temp_root=tmp_path)
+
+    [record] = ledger.failures()
+    assert record.status == "source_changed" and record.role == "database"
+    assert "appeared: Synthetic.db-journal" in record.detail
+
+
+def test_working_folder_that_cannot_be_created_is_recorded(tmp_path, ledger):
+    db = build_database(tmp_path / "evidence" / "Synthetic.db", ROWS)
+    missing_root = tmp_path / "no-such-folder"
+
+    with pytest.raises(EvidenceError):
+        open_sqlite_evidence(db, ledger=ledger, temp_root=missing_root)
+
+    [record] = ledger.failures()
+    assert record.status == "open_error"
+    assert "Could not create a working copy folder" in record.detail
