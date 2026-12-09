@@ -221,19 +221,22 @@ def classify_frames(frames: list[WalFrame]) -> dict[int, WalFrame]:
             last_commit = position
     committed = valid[:last_commit + 1]
 
-    current: dict[int, WalFrame] = {}
-    for frame in committed:
-        current[frame.page_no] = frame
-
     # Only the last image of a page in each committed transaction was ever
     # visible to a reader; earlier images in the same transaction were not.
+    # A commit frame records the database size in pages after that commit:
+    # pages beyond it were cut off (VACUUM, auto-vacuum), so their last
+    # images are no longer current but older versions, like any other.
+    current: dict[int, WalFrame] = {}
     visible_ids: set[int] = set()
     last_in_transaction: dict[int, WalFrame] = {}
     for frame in committed:
         last_in_transaction[frame.page_no] = frame
         if frame.commit_size:
             visible_ids.update(id(f) for f in last_in_transaction.values())
+            current.update(last_in_transaction)
             last_in_transaction = {}
+            for page_no in [p for p in current if p > frame.commit_size]:
+                del current[page_no]
 
     committed_ids = {id(f) for f in committed}
     current_ids = {id(f) for f in current.values()}

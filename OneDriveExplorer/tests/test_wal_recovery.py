@@ -488,3 +488,32 @@ def test_table_name_cannot_run_as_a_spreadsheet_formula(tmp_path, ledger):
     with open(csv_path, encoding="utf-8", newline="") as handle:
         tables = {r["table"] for r in csv.DictReader(handle)}
     assert "'=1+1" in tables and "=1+1" not in tables
+
+
+def test_pages_cut_off_by_a_shrinking_commit_are_older_versions():
+    frames = [
+        _frame(0, 5, 5),   # page 5 committed; database is 5 pages
+        _frame(1, 2, 3),   # next commit shrinks the database to 3 pages
+    ]
+
+    current = classify_frames(frames)
+
+    assert frames[0].state == COMMITTED_SUPERSEDED
+    assert 5 not in current and current[2] is frames[1]
+
+
+def test_rows_on_pages_removed_by_vacuum_are_recovered(tmp_path, ledger):
+    w = Writer(tmp_path / "build", page_size=1024)
+    w.run(FILES)
+    for i in range(1, 200):
+        w.run(f"INSERT INTO files (name, size) VALUES ('Vacuumed {i:03}.txt {'p' * 40}', {i})")
+    w.run("PRAGMA wal_checkpoint(TRUNCATE)")  # rows now only in the database file
+    w.run("DELETE FROM files WHERE id > 10")
+    w.run("VACUUM")                            # shrinks the database, all in the WAL
+    db = w.capture(tmp_path / "evidence")
+    w.close()
+
+    result = _recover(db, ledger, tmp_path)
+
+    gone = {r.rowid for r in result.rows if r.table == "files" and r.row_state == "not_in_current"}
+    assert gone, "rows on pages cut off by VACUUM were not recovered"
