@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
 
@@ -63,8 +62,9 @@ class OneDriveParsingService:
         return filesondemand.SQLiteTableExporter(path).get_files_on_denamd_rows()
 
     def parse_file_usage(self, path: str) -> AuxiliaryData:
-        directory = path if os.path.isdir(path) else os.path.dirname(path)
-        exporter = fileusagesync.SQLiteTableExporter(directory)
+        # A file is opened as given (it may have been renamed on export); a
+        # folder is searched for Microsoft.FileUsageSync.db.
+        exporter = fileusagesync.SQLiteTableExporter(path)
         exporter.get_recent_files_formatted_spo()
         return AuxiliaryData(
             file_usage=exporter.df_data.copy(),
@@ -72,8 +72,9 @@ class OneDriveParsingService:
         )
 
     def parse_thumbnails(self, path: str) -> AuxiliaryData:
-        directory = path if os.path.isdir(path) else os.path.dirname(path)
-        exporter = thumbnails.SQLiteTableExporter(directory)
+        # A file is opened as given; a folder is searched for
+        # Microsoft.ListSync.Thumbnails.db.
+        exporter = thumbnails.SQLiteTableExporter(path)
         exporter.get_thumbnails()
         return AuxiliaryData(thumbnails=exporter.df.copy())
 

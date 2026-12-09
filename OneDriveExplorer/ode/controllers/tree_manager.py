@@ -1,5 +1,7 @@
 import tkinter as tk
 
+from ode.evidence import get_ledger
+
 
 class TreeManager:
     def __init__(self, dependencies):
@@ -19,6 +21,9 @@ class TreeManager:
             self.delete_item_and_descendants(tree, child)
 
     def clear_all(self):
+        # Unloading all files ends the GUI's current set of evidence, so the
+        # manifest of the next export must not list files from it.
+        get_ledger().reset()
         self._get('value_label')['text'] = ''
         self._get('widgets_disable')()
         self._get('clear_search')()
